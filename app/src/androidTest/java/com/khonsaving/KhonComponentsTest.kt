@@ -1,0 +1,97 @@
+package com.khonsaving
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.khonsaving.designsystem.KhonBankRow
+import com.khonsaving.designsystem.KhonButton
+import com.khonsaving.designsystem.KhonTextField
+import com.khonsaving.navigation.KhonBottomBar
+import com.khonsaving.navigation.MainTab
+import com.khonsaving.ui.theme.KhonTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class KhonComponentsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun bankSwitchAndDefaultActionAreIndependent() {
+        var defaults = 0
+        compose.setContent {
+            var enabled by remember { mutableStateOf(false) }
+            KhonTheme {
+                KhonBankRow(
+                    initials = "VD",
+                    name = "Ngân hàng ví dụ",
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                    onMakeDefault = { defaults++ },
+                )
+            }
+        }
+
+        val bankToggle = compose.onNodeWithContentDescription("Sử dụng Ngân hàng ví dụ")
+        bankToggle.assertIsOff().performClick()
+        bankToggle.assertIsOn()
+        compose.runOnIdle { assertEquals(0, defaults) }
+
+        compose.onNodeWithText("Ngân hàng ví dụ").performClick()
+        bankToggle.assertIsOn()
+        compose.runOnIdle { assertEquals(1, defaults) }
+    }
+
+    @Test
+    fun textFieldEditsValueAndDisabledButtonIgnoresClick() {
+        var submitted = 0
+        compose.setContent {
+            var input by remember { mutableStateOf("") }
+            KhonTheme {
+                Column {
+                    KhonTextField(input, { input = it }, "Tên")
+                    KhonButton("Lưu", { submitted++ }, enabled = input.isNotBlank())
+                }
+            }
+        }
+
+        compose.onNodeWithText("Lưu").assertIsNotEnabled().performClick()
+        compose.runOnIdle { assertEquals(0, submitted) }
+        compose.onNodeWithContentDescription("Tên").performTextInput("Mẫu")
+        compose.onNodeWithText("Lưu").performClick()
+        compose.runOnIdle { assertEquals(1, submitted) }
+    }
+
+    @Test
+    fun menuCanStartWithoutASelectedTab() {
+        compose.setContent {
+            var selected by remember { mutableStateOf<MainTab?>(null) }
+            KhonTheme {
+                KhonBottomBar(selected, { selected = it }, {})
+            }
+        }
+
+        listOf("Trang chủ", "Báo cáo", "Lịch sử", "Cài đặt").forEach {
+            compose.onNodeWithContentDescription(it).assertIsNotSelected()
+        }
+        val report = compose.onNodeWithContentDescription("Báo cáo")
+        report.performClick()
+        report.assertIsSelected()
+    }
+}

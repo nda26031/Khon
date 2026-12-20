@@ -31,6 +31,7 @@ private val KhonShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+internal val LocalKhonDarkTheme = staticCompositionLocalOf { false }
 internal val LocalKhonColors = staticCompositionLocalOf { LightKhonColors }
 
 private fun colorScheme(dark: Boolean, colors: KhonColors) =
@@ -41,11 +42,11 @@ private fun colorScheme(dark: Boolean, colors: KhonColors) =
         onPrimaryContainer = colors.text,
         inversePrimary = if (dark) LightKhonColors.primary else DarkKhonColors.primary,
         secondary = colors.accent,
-        onSecondary = colors.onPrimary,
+        onSecondary = colors.onAccent,
         secondaryContainer = colors.soft,
         onSecondaryContainer = colors.text,
         tertiary = colors.accent,
-        onTertiary = colors.onPrimary,
+        onTertiary = colors.onAccent,
         tertiaryContainer = colors.soft,
         onTertiaryContainer = colors.text,
         background = colors.page,
@@ -84,7 +85,10 @@ internal fun KhonTheme(
         KhonThemeMode.Light -> false
         KhonThemeMode.Dark -> true
     }
-    CompositionLocalProvider(LocalKhonColors provides if (dark) DarkKhonColors else LightKhonColors) {
+    CompositionLocalProvider(
+        LocalKhonColors provides if (dark) DarkKhonColors else LightKhonColors,
+        LocalKhonDarkTheme provides dark,
+    ) {
         MaterialTheme(
             colorScheme = if (dark) DarkScheme else LightScheme,
             typography = KhonTypography,
