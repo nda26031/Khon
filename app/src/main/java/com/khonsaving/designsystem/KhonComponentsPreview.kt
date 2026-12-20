@@ -1,0 +1,100 @@
+package com.khonsaving.designsystem
+
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.khonsaving.navigation.KhonBottomBar
+import com.khonsaving.ui.theme.KhonTheme
+import com.khonsaving.ui.theme.KhonThemeMode
+import com.khonsaving.ui.theme.LocalKhonColors
+
+@Preview(name = "Sáng", widthDp = 390, showBackground = true)
+@Preview(name = "Tối", widthDp = 390, showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ControlsPreview() = KhonTheme {
+    var input by remember { mutableStateOf("Giá trị nhập") }
+    PreviewColumn {
+        KhonButtonStyle.entries.forEach { style ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KhonButton("Nút hành động", {}, Modifier.weight(1f), style = style)
+                KhonButton("Nút hành động", {}, Modifier.weight(1f), style = style, enabled = false)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KhonChip("Lựa chọn", selected = false, onClick = {})
+            KhonChip("Lựa chọn", selected = true, onClick = {})
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KhonToggle(true, {}, "Đã bật")
+            KhonToggle(false, {}, "Đã tắt")
+        }
+        KhonTextField(input, { input = it }, "Nhãn trường")
+        KhonTextField("", {}, "Nhãn trường", errorMessage = "Kiểm tra lại trường này")
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Preview(name = "Sáng", widthDp = 390, showBackground = true)
+@Preview(name = "Tối", widthDp = 390, showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ContentPreview() = KhonTheme {
+    PreviewColumn {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KhonGlyph.entries.forEach { KhonIcon(it, contentDescription = null) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KhonLogo(contentDescription = "Khôn")
+            Box(Modifier.background(LocalKhonColors.current.hero)) {
+                KhonLogo(contentDescription = "Khôn", tone = KhonLogoTone.OnHero)
+            }
+        }
+        KhonListRow("Tiêu đề", subtitle = "Mô tả ngắn", value = "Giá trị", onClick = {})
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KhonStatusTone.entries.forEach { KhonStatusTag("Trạng thái", it) }
+        }
+        KhonBannerTone.entries.forEach {
+            KhonBanner("Nội dung thông báo ngắn, rõ việc cần làm tiếp.", it)
+        }
+        KhonBankRow("MB", "MB Bank", true, {}, openAppOnly = true, isDefault = true)
+        KhonBankRow("VD", "Ngân hàng ví dụ", false, {})
+    }
+}
+
+@Preview(name = "Không chọn tab", widthDp = 390)
+@Composable
+private fun NoSelectedTabPreview() = KhonTheme(mode = KhonThemeMode.Light) {
+    Box(Modifier.fillMaxWidth().background(LocalKhonColors.current.page)) {
+        KhonBottomBar(null, {}, {})
+    }
+}
+
+@Composable
+private fun PreviewColumn(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(LocalKhonColors.current.page).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        content()
+    }
+}

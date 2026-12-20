@@ -20,18 +20,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
+import com.khonsaving.designsystem.KhonIcon
 import com.khonsaving.ui.theme.KhonSpacing
 import com.khonsaving.ui.theme.KhonTheme
 import com.khonsaving.ui.theme.KhonThemeMode
@@ -43,7 +42,7 @@ private val BarBody = 52.dp
 
 @Composable
 internal fun KhonBottomBar(
-    selectedTab: MainTab,
+    selectedTab: MainTab?,
     onSelectTab: (MainTab) -> Unit,
     onScan: () -> Unit,
 ) {
@@ -103,11 +102,10 @@ internal fun KhonBottomBar(
                             .selectable(selected = selected, role = Role.Tab) { onSelectTab(tab) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            painter = painterResource(tab.icon),
+                        KhonIcon(
+                            drawable = tab.icon,
                             contentDescription = stringResource(tab.label),
                             tint = if (selected) colors.primary else colors.secondaryText,
-                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
@@ -121,11 +119,11 @@ internal fun KhonBottomBar(
                     .clickable(role = Role.Button, onClick = onScan),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_nav_scan),
+                KhonIcon(
+                    drawable = R.drawable.ic_nav_scan,
                     contentDescription = stringResource(R.string.destination_scan),
                     tint = colors.onPrimary,
-                    modifier = Modifier.size(28.dp),
+                    size = 28.dp,
                 )
             }
         }
