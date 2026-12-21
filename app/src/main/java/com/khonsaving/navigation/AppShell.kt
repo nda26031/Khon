@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.khonsaving.R
+import com.khonsaving.ui.theme.KhonSpacing
 import com.khonsaving.ui.theme.KhonType
 import com.khonsaving.ui.theme.LocalKhonColors
 import kotlinx.serialization.Serializable
@@ -79,7 +80,14 @@ internal fun AppShell() {
         NavHost(
             navController = controller,
             startDestination = HomeRoute,
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .padding(
+                    start = KhonSpacing.Large,
+                    top = KhonSpacing.Medium,
+                    end = KhonSpacing.Large,
+                ),
         ) {
             composable<HomeRoute> { DestinationPlaceholder(R.string.destination_home) }
             composable<ReportRoute> { DestinationPlaceholder(R.string.destination_report) }
