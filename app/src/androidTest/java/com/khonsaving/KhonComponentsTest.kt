@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -12,12 +14,17 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.khonsaving.designsystem.KhonBankRow
 import com.khonsaving.designsystem.KhonButton
+import com.khonsaving.designsystem.KhonGlyph
+import com.khonsaving.designsystem.KhonHeader
+import com.khonsaving.designsystem.KhonHeaderIconAction
+import com.khonsaving.designsystem.KhonHeaderTextAction
 import com.khonsaving.designsystem.KhonTextField
 import com.khonsaving.navigation.KhonBottomBar
 import com.khonsaving.navigation.MainTab
@@ -76,6 +83,34 @@ class KhonComponentsTest {
         compose.onNodeWithContentDescription("Tên").performTextInput("Mẫu")
         compose.onNodeWithText("Lưu").performClick()
         compose.runOnIdle { assertEquals(1, submitted) }
+    }
+
+    @Test
+    fun headerOmitsEmptyContentAndDispatchesEachActionIndependently() {
+        val clicks = mutableListOf<String>()
+        compose.setContent {
+            KhonTheme {
+                Column {
+                    KhonHeader(modifier = Modifier.testTag("Empty header"))
+                    KhonHeader(
+                        label = "Chi tiết khoản",
+                        leftIcon = KhonHeaderIconAction(KhonGlyph.Back, "Quay lại") {
+                            clicks.add("back")
+                        },
+                        rightIcon = KhonHeaderIconAction(KhonGlyph.Edit, "Sửa khoản") {
+                            clicks.add("edit")
+                        },
+                    )
+                    KhonHeader(rightAction = KhonHeaderTextAction("Xong") { clicks.add("done") })
+                }
+            }
+        }
+
+        compose.onNodeWithTag("Empty header").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithContentDescription("Sửa khoản").performClick()
+        compose.onNodeWithText("Xong").performClick()
+        compose.runOnIdle { assertEquals(listOf("back", "edit", "done"), clicks) }
     }
 
     @Test

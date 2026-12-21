@@ -98,3 +98,30 @@ private fun PreviewColumn(content: @Composable () -> Unit) {
         content()
     }
 }
+
+@Preview(name = "Header · Sáng", widthDp = 390)
+@Preview(name = "Header · Tối", widthDp = 390, uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "Header · Màn hẹp, chữ lớn", widthDp = 320, fontScale = 1.5f)
+@Composable
+private fun HeadersPreview() = KhonTheme {
+    val back = KhonHeaderIconAction(KhonGlyph.Back, "Quay lại") {}
+    PreviewColumn {
+        KhonHeader(label = "Đăng nhập", type = KhonHeaderType.Small, leftIcon = back)
+        KhonHeader(
+            label = "Lịch sử",
+            type = KhonHeaderType.Large,
+            rightIcon = KhonHeaderIconAction(KhonGlyph.Filter, "Bộ lọc") {},
+        )
+        KhonHeader(
+            label = "Chi tiết khoản",
+            leftIcon = back,
+            rightIcon = KhonHeaderIconAction(KhonGlyph.Edit, "Sửa khoản") {},
+        )
+        KhonHeader(
+            label = "Ngân hàng sử dụng",
+            leftIcon = back,
+            rightAction = KhonHeaderTextAction("Xong") {},
+        )
+        KhonHeader(label = "Cài đặt", type = KhonHeaderType.Large)
+    }
+}
