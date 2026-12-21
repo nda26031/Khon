@@ -12,6 +12,8 @@ Các component dùng chung nằm trong package `com.khonsaving.designsystem`. Đ
 | `KhonTextField` | Viền theo trạng thái mặc định, focus và lỗi. Truyền `errorMessage` để hiển thị và thông báo lỗi qua trợ năng. |
 | `KhonStatusTag`, `KhonBanner` | Tag có Warning, Success, Danger và Neutral. Banner có Info, Warning và Danger. |
 | `KhonBankRow` | Ký hiệu, tên, nhãn tùy chọn “Chỉ mở app”, nhãn “Mặc định” và công tắc. Tính năng quyết định trạng thái mặc định và cung cấp callback tương ứng. |
+| `KhonText` | Chữ hiển thị dùng các kiểu `KhonType` của Foundations, từ Display đến Caption. Chọn màu theo vai trò nội dung, có thể căn chữ và giới hạn số dòng. |
+| `KhonTextAction` | Nhãn chữ có callback, dùng `Small` (Label S) cho “Xem tất cả” hoặc `Large` (Label L) cho “Xong”, “Quên mật khẩu?” và các lời dẫn chuyển màn. Hỗ trợ `enabled` và vùng chạm tối thiểu 48 dp. |
 | `KhonBottomBar` | Dùng menu trong package `navigation`. Truyền `selectedTab = null` để hiện tất cả tab ở trạng thái chưa chọn. |
 
 Mở `KhonComponentsPreview.kt` trong Android Studio để xem component ở chế độ Sáng và Tối. Dùng chế độ Interactive của preview để đưa trường nhập vào trạng thái focus.

@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +55,6 @@ internal fun KhonHeader(
         KhonHeaderType.Medium -> KhonType.TitleM
         KhonHeaderType.Large -> KhonType.TitleL
     }
-    val colors = LocalKhonColors.current
     val verticalPadding = if (headerType == KhonHeaderType.Small) 0.dp else KhonSpacing.ExtraSmall
 
     Row(
@@ -72,10 +69,9 @@ internal fun KhonHeader(
         if (label.isNullOrBlank()) {
             Spacer(Modifier.weight(1f))
         } else {
-            Text(
+            KhonText(
                 text = label,
                 modifier = Modifier.weight(1f).semantics { heading() },
-                color = colors.text,
                 style = titleStyle,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -83,17 +79,7 @@ internal fun KhonHeader(
         }
         rightIcon?.let { HeaderIconButton(it) }
         rightAction?.let { action ->
-            Box(
-                modifier = Modifier
-                    .heightIn(min = KhonSpacing.TouchTarget)
-                    .widthIn(min = KhonSpacing.TouchTarget)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = action.onClick)
-                    .padding(horizontal = KhonSpacing.Small),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text = action.label, color = colors.primary, style = KhonType.LabelL)
-            }
+            KhonTextAction(text = action.label, onClick = action.onClick)
         }
     }
 }
