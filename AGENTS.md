@@ -7,6 +7,22 @@
 - Giữ mã, kiểm thử và tài liệu kỹ thuật cần review trong `Khon/`. Lưu quy ước và tài liệu triển khai dùng lâu dài trong `Khon/docs/`. Khi review, ưu tiên diff mã, cách chạy và kết quả kiểm tra có thể lặp lại.
 - Khi làm dev, chỉ đọc `PLAN.md`, `docs/` cấp dự án, các bản xuất và Google Drive để tham chiếu. Không tự cập nhật các tài liệu đó, không sửa `DRIVE_SYNC.json` và không đồng bộ thay đổi của `Khon/` lên Drive. Chỉ mở rộng phạm vi khi chủ dự án yêu cầu riêng. Quy ước này áp dụng thay yêu cầu đồng bộ tài liệu chung đối với công việc dev trong `Khon/`.
 
+## Chọn skill theo tác vụ
+
+Chọn theo đầu ra người dùng yêu cầu. Nếu người dùng gọi đích danh một skill, dùng skill đó trong phạm vi được giao. Với tác vụ thuộc một nhóm, mở trực tiếp đúng một `SKILL.md` theo bảng.
+
+| Tác vụ chính | Skill |
+|---|---|
+| Figma, bố cục màn, theme, typography, component, AppShell hoặc hành vi điều hướng | [khon-uiux](.agents/skills/khon-uiux/SKILL.md) |
+| Kiến trúc, phân lớp, state, DI, schema, Room, DataStore hoặc quy tắc sổ | [khon-architecture](.agents/skills/khon-architecture/SKILL.md) |
+| Tích hợp QR, app ngân hàng, thông báo, quyền Android hoặc widget | [khon-android-integrations](.agents/skills/khon-android-integrations/SKILL.md) |
+| Build, lint, chẩn đoán lỗi kiểm thử hoặc nghiệm thu trên thiết bị là đầu ra chính | [khon-android-validation](.agents/skills/khon-android-validation/SKILL.md) |
+| Lập kế hoạch, triển khai hoặc review một luồng tính năng gồm nhiều nhóm công việc thực chất | [khon-android-dev](.agents/skills/khon-android-dev/SKILL.md) |
+
+- Với việc đơn giản đã có đủ hướng dẫn trong yêu cầu hoặc `AGENTS.md`, thực hiện trực tiếp.
+- Với tác vụ nhiều nhóm, chỉ mở skill chuyên biệt khi đến bước cần hướng dẫn của nhóm đó. Liên kết trong skill và tài liệu tham chiếu chỉ đọc khi cần cho quyết định hiện tại.
+- Chạy build, lint hoặc test thường lệ theo mục bàn giao bên dưới. Chỉ mở skill kiểm chứng khi đầu ra chính là kiểm chứng hoặc khi gặp vấn đề cần hướng dẫn chuyên sâu.
+
 ## Nguồn quyết định
 
 - [Kiến trúc đã duyệt trong Khon](docs/architecture.md) là nguồn quyết định kỹ thuật cho mã Android. Áp dụng cùng [Coding Convention](docs/coding-convention.md) và [Feature Development Guide](docs/feature-devguide.md). [Git Flow](docs/git-flow.md) là đề xuất riêng chờ duyệt. Việc viết mã tính năng chờ yêu cầu triển khai.
@@ -24,6 +40,12 @@
 - Khôi phục sổ theo thứ tự kiểm tra tệp → xem trước → xác nhận → sao lưu sổ hiện tại → thay sổ. Nếu huỷ hoặc có lỗi, giữ dữ liệu hiện tại. Dùng luồng xử lý nhất quán cho nhật ký, Lịch sử và Báo cáo.
 - Xác minh từng khả năng QR, tự điền và thông báo theo app, OS và phiên bản đã thử. Khi thử tích hợp thanh toán, dừng ở màn kiểm tra thông tin. Dùng fixture giả hoặc đã ẩn danh. Không ghi dữ liệu giao dịch nhạy cảm, tài khoản, OTP hay toàn văn thông báo vào log, kho mã hoặc Drive dự án.
 - Thay đổi minSdk, targetSdk, application ID, phiên bản Gradle hoặc thư viện phải có lý do và kiểm tra cấu hình liên quan. Samsung A23 là một máy thử, không đặt điều kiện theo hãng/model cho các chức năng cốt lõi. Giữ khóa ký, mật khẩu và `local.properties` ngoài kho mã.
+
+## Khoảng cách màn hình UI/UX
+
+- Trên mọi màn, vùng nội dung chính cách mép vùng an toàn `16.dp` mỗi bên. Phần tử đầu tiên của màn, kể cả tiêu đề hoặc thanh công cụ, bắt đầu `12.dp` dưới cạnh dưới của thanh trạng thái. Nền màn hình có thể phủ tới mép thiết bị.
+- Trong Compose, `AppShell` áp dụng inset từ `Scaffold` và khoảng cách chung cho nội dung. Các màn trong `NavHost` dùng khoảng cách này trực tiếp, tránh cộng lại inset thanh trạng thái hoặc khoảng cách chung ở màn con.
+- Áp dụng quy tắc này khi thiết kế, triển khai và review UI theo [khon-uiux](.agents/skills/khon-uiux/SKILL.md).
 
 ## Kiểm chứng và bàn giao thay đổi
 

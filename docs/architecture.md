@@ -1,6 +1,6 @@
 # Khôn — Kiến trúc Android và lựa chọn công nghệ
 
-Bản 1.0 · **Kiến trúc đã được chủ dự án duyệt**. Đây là nguồn quyết định kỹ thuật trong `Khon/`. App mẫu đã chạy trên A23. Việc thêm thư viện và viết mã tính năng đang chờ yêu cầu triển khai. [Kiến trúc Bước 4](../../docs/architecture/ARCHITECTURE.md) · [Mô hình sổ](../../docs/architecture/DATA_MODEL.md).
+Bản 1.0 · **Kiến trúc đã được chủ dự án duyệt**. Đây là nguồn quyết định kỹ thuật trong `Khon/`. AppShell đã có theme Khôn và điều hướng cơ bản. Các đích hiện hiển thị màn tạm để kiểm tra luồng điều hướng. [Kiến trúc Bước 4](../../docs/architecture/ARCHITECTURE.md) · [Mô hình sổ](../../docs/architecture/DATA_MODEL.md).
 
 ## 1. Kiến trúc đã chốt
 
@@ -43,7 +43,7 @@ Nếu triển khai một điểm vào mới, thử mở lạnh, app đang chạy
 
 ## 4. Quyết định còn mở theo mốc thực hiện
 
-- Khóa thư viện và phiên bản Jetpack Navigation khi làm khung điều hướng. Thử Back, trạng thái tab và đường vào từ widget.
+- PR foundation dùng Navigation Compose 2.9.7 và Kotlin Serialization cho route có kiểu. AppShell giữ trạng thái tab bằng saveState/restoreState. Nối và thử bộ lọc, vị trí cuộn với màn Lịch sử thật, rồi thử điểm vào widget ở 1B.
 - Chốt minSdk chính thức sau khi kiểm tra yêu cầu thư viện và build trên ma trận thiết bị. Cấu hình app mẫu là bằng chứng build hiện tại.
 - Kiểm chứng scanner, khả năng ngân hàng A/B/C và mẫu thông báo theo thiết bị và phiên bản. Định dạng và trải nghiệm bảo vệ tệp sao lưu cần quyết định trước mốc phục hồi.
 - Quyết định backend, auth, đồng bộ nền và nhà cung cấp AI ở phase tương ứng. Xem xét Deep Link công khai ở phase sau nếu có luồng thực tế cần URL mở vào app.

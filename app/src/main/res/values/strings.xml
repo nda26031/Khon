@@ -1,3 +1,9 @@
 <resources>
-    <string name="app_name">Khon</string>
+    <string name="app_name">Khôn</string>
+    <string name="destination_home">Trang chủ</string>
+    <string name="destination_report">Báo cáo</string>
+    <string name="destination_history">Lịch sử</string>
+    <string name="destination_settings">Cài đặt</string>
+    <string name="destination_scan">Quét QR</string>
+    <string name="navigation_back">Quay lại</string>
 </resources>
