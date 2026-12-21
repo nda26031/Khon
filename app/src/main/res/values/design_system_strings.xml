@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_system_bank_open_only">Chỉ mở app</string>
+    <string name="design_system_bank_default">Mặc định</string>
+    <string name="design_system_make_default_bank">Đặt ngân hàng mặc định</string>
+    <string name="design_system_bank_toggle">Sử dụng %1$s</string>
+</resources>
