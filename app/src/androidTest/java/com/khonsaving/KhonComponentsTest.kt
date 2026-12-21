@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -25,6 +26,9 @@ import com.khonsaving.designsystem.KhonGlyph
 import com.khonsaving.designsystem.KhonHeader
 import com.khonsaving.designsystem.KhonHeaderIconAction
 import com.khonsaving.designsystem.KhonHeaderTextAction
+import com.khonsaving.designsystem.KhonText
+import com.khonsaving.designsystem.KhonTextAction
+import com.khonsaving.designsystem.KhonTextActionSize
 import com.khonsaving.designsystem.KhonTextField
 import com.khonsaving.navigation.KhonBottomBar
 import com.khonsaving.navigation.MainTab
@@ -83,6 +87,26 @@ class KhonComponentsTest {
         compose.onNodeWithContentDescription("Tên").performTextInput("Mẫu")
         compose.onNodeWithText("Lưu").performClick()
         compose.runOnIdle { assertEquals(1, submitted) }
+    }
+
+    @Test
+    fun textIsReadOnlyAndTextActionRespectsEnabledState() {
+        var clicks = 0
+        compose.setContent {
+            KhonTheme {
+                Column {
+                    KhonText("Gần đây")
+                    KhonTextAction("Xem tất cả", { clicks++ }, size = KhonTextActionSize.Small)
+                    KhonTextAction("Xong", { clicks++ }, enabled = false)
+                }
+            }
+        }
+
+        compose.onNodeWithText("Gần đây").assertHasNoClickAction()
+        compose.onNodeWithText("Xong").assertIsNotEnabled().performClick()
+        compose.runOnIdle { assertEquals(0, clicks) }
+        compose.onNodeWithText("Xem tất cả").performClick()
+        compose.runOnIdle { assertEquals(1, clicks) }
     }
 
     @Test

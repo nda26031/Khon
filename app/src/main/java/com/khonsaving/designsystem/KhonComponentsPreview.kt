@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.khonsaving.navigation.KhonBottomBar
 import com.khonsaving.ui.theme.KhonTheme
 import com.khonsaving.ui.theme.KhonThemeMode
+import com.khonsaving.ui.theme.KhonType
 import com.khonsaving.ui.theme.LocalKhonColors
 
 @Preview(name = "Sáng", widthDp = 390, showBackground = true)
@@ -123,5 +124,27 @@ private fun HeadersPreview() = KhonTheme {
             rightAction = KhonHeaderTextAction("Xong") {},
         )
         KhonHeader(label = "Cài đặt", type = KhonHeaderType.Large)
+    }
+}
+
+@Preview(name = "Chữ · Sáng", widthDp = 390)
+@Preview(name = "Chữ · Tối", widthDp = 390, uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "Chữ · Màn hẹp, chữ lớn", widthDp = 320, fontScale = 1.5f)
+@Composable
+private fun TextPreview() = KhonTheme {
+    PreviewColumn {
+        KhonText("750.000đ", style = KhonType.DisplayXL)
+        KhonText("Gần đây", style = KhonType.TitleM)
+        KhonText("Số liệu từ các khoản đã ghi", tone = KhonTextTone.Secondary)
+        KhonText("Nhập số tiền hợp lệ", style = KhonType.Caption, tone = KhonTextTone.Danger)
+        KhonText("Tiền thu", style = KhonType.LabelS, tone = KhonTextTone.Income)
+        KhonText("Chờ xác nhận", style = KhonType.LabelS, tone = KhonTextTone.Warning)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KhonTextAction("Xem tất cả", {}, size = KhonTextActionSize.Small)
+            KhonTextAction("Xong", {})
+        }
+        KhonTextAction("Quên mật khẩu?", {})
+        KhonTextAction("Đã có tài khoản? Đăng nhập", {})
+        KhonTextAction("Xong", {}, enabled = false)
     }
 }
