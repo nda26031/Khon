@@ -1,0 +1,117 @@
+package com.khonsaving.navigation
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.khonsaving.R
+import com.khonsaving.ui.theme.KhonSpacing
+import com.khonsaving.ui.theme.KhonType
+import com.khonsaving.ui.theme.LocalKhonColors
+import kotlinx.serialization.Serializable
+
+@Serializable private data object HomeRoute
+@Serializable private data object ReportRoute
+@Serializable private data object HistoryRoute
+@Serializable private data object SettingsRoute
+@Serializable private data object ScanRoute
+
+internal enum class MainTab(
+    val route: Any,
+    @get:StringRes val label: Int,
+    @get:DrawableRes val icon: Int,
+) {
+    Home(HomeRoute, R.string.destination_home, R.drawable.ic_nav_home),
+    Report(ReportRoute, R.string.destination_report, R.drawable.ic_nav_report),
+    History(HistoryRoute, R.string.destination_history, R.drawable.ic_nav_history),
+    Settings(SettingsRoute, R.string.destination_settings, R.drawable.ic_nav_settings),
+}
+
+@Composable
+internal fun AppShell() {
+    val controller = rememberNavController()
+    val entry by controller.currentBackStackEntryAsState()
+    val currentDestination = entry?.destination
+    val selectedTab = MainTab.entries.firstOrNull {
+        currentDestination?.hasRoute(it.route::class) == true
+    }
+
+    Scaffold(
+        containerColor = LocalKhonColors.current.page,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            if (selectedTab != null) {
+                KhonBottomBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = { tab ->
+                        if (tab != selectedTab) {
+                            controller.navigate(tab.route) {
+                                popUpTo(controller.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    onScan = { controller.navigate(ScanRoute) { launchSingleTop = true } },
+                )
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = controller,
+            startDestination = HomeRoute,
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .padding(
+                    start = KhonSpacing.Large,
+                    top = KhonSpacing.Medium,
+                    end = KhonSpacing.Large,
+                ),
+        ) {
+            composable<HomeRoute> { DestinationPlaceholder(R.string.destination_home) }
+            composable<ReportRoute> { DestinationPlaceholder(R.string.destination_report) }
+            composable<HistoryRoute> { DestinationPlaceholder(R.string.destination_history) }
+            composable<SettingsRoute> { DestinationPlaceholder(R.string.destination_settings) }
+            composable<ScanRoute> {
+                Box(Modifier.fillMaxSize()) {
+                    DestinationPlaceholder(R.string.destination_scan)
+                    TextButton(onClick = { controller.popBackStack() }) {
+                        Text(stringResource(R.string.navigation_back))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationPlaceholder(@StringRes title: Int) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(title),
+            style = KhonType.TitleL,
+            color = LocalKhonColors.current.text,
+        )
+    }
+}
