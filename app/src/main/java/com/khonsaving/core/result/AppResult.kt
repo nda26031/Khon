@@ -27,6 +27,12 @@ internal inline fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> =
     is AppResult.Failure -> this
 }
 
+/** Lấy giá trị thành công, hoặc chạy [onFailure] (thường là `return@...`) khi gặp lỗi hạ tầng. */
+internal inline fun <T> AppResult<T>.getOrElse(onFailure: (AppError) -> Nothing): T = when (this) {
+    is AppResult.Success -> value
+    is AppResult.Failure -> onFailure(error)
+}
+
 internal fun <T> AppResult<T>.getOrNull(): T? = (this as? AppResult.Success)?.value
 
 internal fun <T> AppResult<T>.errorOrNull(): AppError? = (this as? AppResult.Failure)?.error

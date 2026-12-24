@@ -1,5 +1,6 @@
 package com.khonsaving.domain.ledger.repository
 
+import com.khonsaving.core.result.AppResult
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ManualEntry
 import kotlinx.coroutines.flow.Flow
@@ -31,15 +32,16 @@ internal sealed interface PostResult {
 internal enum class KeepDraftResult { Kept, Occupied, Closed }
 
 internal interface ManualEntryRepository {
-    val categories: Flow<List<EntryCategory>>
+    val categories: Flow<AppResult<List<EntryCategory>>>
 
-    suspend fun seedCategories()
-    suspend fun currentDraft(kind: EntryKind): String?
-    suspend fun loadDraft(id: String): ManualEntry?
-    suspend fun keepDraft(entry: ManualEntry, replace: Boolean): KeepDraftResult
-    suspend fun discardDraft(id: String)
-    suspend fun addCategory(kind: EntryKind, input: String): EntryCategory?
-    suspend fun existingResult(id: String): PostResult?
-    suspend fun post(entry: ManualEntry): PostResult
-    suspend fun undo(id: String)
+    // AppResult.Failure là lỗi hạ tầng; kết quả nghiệp vụ (PostResult, KeepDraftResult, null khi tên sai hoặc trùng) nằm trong giá trị thành công.
+    suspend fun seedCategories(): AppResult<Unit>
+    suspend fun currentDraft(kind: EntryKind): AppResult<String?>
+    suspend fun loadDraft(id: String): AppResult<ManualEntry?>
+    suspend fun keepDraft(entry: ManualEntry, replace: Boolean): AppResult<KeepDraftResult>
+    suspend fun discardDraft(id: String): AppResult<Unit>
+    suspend fun addCategory(kind: EntryKind, input: String): AppResult<EntryCategory?>
+    suspend fun existingResult(id: String): AppResult<PostResult?>
+    suspend fun post(entry: ManualEntry): AppResult<PostResult>
+    suspend fun undo(id: String): AppResult<Unit>
 }

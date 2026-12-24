@@ -3,12 +3,13 @@ package com.khonsaving.feature.history.presentation.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.AppResult
+import com.khonsaving.core.result.fold
+import com.khonsaving.core.result.map
 import com.khonsaving.domain.ledger.repository.HistoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -35,17 +36,19 @@ internal class HistoryDetailViewModel @Inject constructor(
             HistoryDetailIntent.RequestDelete -> if (!state.value.busy) setState { copy(confirmDelete = true) }
             HistoryDetailIntent.CancelDelete -> if (!state.value.busy) setState { copy(confirmDelete = false) }
             HistoryDetailIntent.Delete -> operation {
-                val token = repository.delete(id)
-                savedState["history.deletionToken"] = token
-                setState { copy(confirmDelete = false, deletionToken = token) }
+                repository.delete(id).map { token ->
+                    savedState["history.deletionToken"] = token
+                    setState { copy(confirmDelete = false, deletionToken = token) }
+                }
             }
             HistoryDetailIntent.Undo -> {
                 val token = state.value.deletionToken ?: return
                 operation {
-                    repository.undoDelete(id, token)
-                    savedState["history.deletionToken"] = null
-                    setState { copy(deletionToken = null) }
-                    sendEffect(HistoryDetailEffect.Close)
+                    repository.undoDelete(id, token).map {
+                        savedState["history.deletionToken"] = null
+                        setState { copy(deletionToken = null) }
+                        sendEffect(HistoryDetailEffect.Close)
+                    }
                 }
             }
             HistoryDetailIntent.Retry -> observe()
@@ -56,9 +59,12 @@ internal class HistoryDetailViewModel @Inject constructor(
         observer?.cancel()
         setState { copy(loading = true, failed = false) }
         observer = viewModelScope.launch {
-            repository.record(id)
-                .catch { setState { copy(loading = false, failed = true) } }
-                .collect { item -> setState { copy(record = item, loading = false) } }
+            repository.record(id).collect { result ->
+                result.fold(
+                    onSuccess = { item -> setState { copy(record = item, loading = false) } },
+                    onFailure = { setState { copy(loading = false, failed = true) } },
+                )
+            }
         }
     }
 
@@ -67,19 +73,12 @@ internal class HistoryDetailViewModel @Inject constructor(
         viewModelScope.launch { sendEffect(HistoryDetailEffect.Close) }
     }
 
-    private fun operation(action: suspend () -> Unit) {
+    private fun operation(action: suspend () -> AppResult<*>) {
         if (state.value.busy) return
         setState { copy(busy = true, failed = false) }
         viewModelScope.launch {
-            try {
-                action()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                setState { copy(failed = true) }
-            } finally {
-                setState { copy(busy = false) }
-            }
+            if (action() is AppResult.Failure) setState { copy(failed = true) }
+            setState { copy(busy = false) }
         }
     }
 }

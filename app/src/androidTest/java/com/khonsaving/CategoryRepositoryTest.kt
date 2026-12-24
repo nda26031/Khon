@@ -40,7 +40,7 @@ class CategoryRepositoryTest {
         database = Room.inMemoryDatabaseBuilder(context, LedgerDatabase::class.java).build()
         categories = CategoryRepositoryImpl(database, clock)
         entries = ManualEntryRepositoryImpl(database, clock)
-        entries.seedCategories()
+        entries.seedCategories().ok()
     }
 
     @After
@@ -51,13 +51,10 @@ class CategoryRepositoryTest {
     private suspend fun CategoryRepository.hideOk(id: String, hidden: Boolean) = setHidden(id, hidden).ok()
     private suspend fun CategoryRepository.deleteOk(id: String) = delete(id).ok()
 
-    /** Các thao tác trên Room thật không được phép thất bại ở đây, nên lấy thẳng giá trị thành công. */
-    private fun <T> AppResult<T>.ok(): T = (this as AppResult.Success).value
-
     private suspend fun all(): List<ManagedCategory> = categories.categories.first().ok()
     private suspend fun byName(name: String, kind: EntryKind = EntryKind.EXPENSE) =
         all().firstOrNull { it.name == name && it.kind == kind }
-    private suspend fun suggested() = entries.categories.first().map { it.id }
+    private suspend fun suggested() = entries.categories.first().ok().map { it.id }
 
     private fun expense(id: String, categoryId: String) =
         ManualEntry(id, EntryKind.EXPENSE, 50_000, categoryId, "2025-01-01", 600, "Mẫu")
@@ -85,14 +82,14 @@ class CategoryRepositoryTest {
 
     @Test
     fun renameKeepsTransactionsLinkedAndRejectsAnotherCategorysName() = runBlocking {
-        assertTrue(entries.post(expense("one", "expense-food")) is PostResult.Saved)
+        assertTrue(entries.post(expense("one", "expense-food")).ok() is PostResult.Saved)
 
         assertEquals(CategoryResult.Done, categories.renameOk("expense-food", "Ăn ngoài"))
         val renamed = all().first { it.id == "expense-food" }
         assertEquals("Ăn ngoài", renamed.name)
         assertEquals(1, renamed.transactionCount)
         // Khoản đã ghi hiện theo tên mới vì vẫn trỏ về cùng id danh mục.
-        val record = HistoryRepositoryImpl(database).records().first().single()
+        val record = HistoryRepositoryImpl(database).records().first().ok().single()
         assertEquals("Ăn ngoài", record.categoryName)
 
         assertEquals(CategoryResult.Duplicate, categories.renameOk("expense-food", "đi lại"))
@@ -104,19 +101,19 @@ class CategoryRepositoryTest {
 
     @Test
     fun hiddenCategoryLeavesSuggestionsButOldTransactionsKeepItsName() = runBlocking {
-        assertTrue(entries.post(expense("one", "expense-food")) is PostResult.Saved)
+        assertTrue(entries.post(expense("one", "expense-food")).ok() is PostResult.Saved)
         assertTrue("expense-food" in suggested())
 
         assertEquals(CategoryResult.Done, categories.hideOk("expense-food", true))
         assertFalse("expense-food" in suggested())
         assertTrue(all().first { it.id == "expense-food" }.hidden)
-        assertEquals("Ăn uống", HistoryRepositoryImpl(database).records().first().single().categoryName)
+        assertEquals("Ăn uống", HistoryRepositoryImpl(database).records().first().ok().single().categoryName)
         // Khoản mới không được ghi vào danh mục đã ẩn.
-        assertEquals(PostResult.InvalidCategory, entries.post(expense("two", "expense-food")))
+        assertEquals(PostResult.InvalidCategory, entries.post(expense("two", "expense-food")).ok())
 
         assertEquals(CategoryResult.Done, categories.hideOk("expense-food", false))
         assertTrue("expense-food" in suggested())
-        assertTrue(entries.post(expense("three", "expense-food")) is PostResult.Saved)
+        assertTrue(entries.post(expense("three", "expense-food")).ok() is PostResult.Saved)
     }
 
     @Test
@@ -139,7 +136,7 @@ class CategoryRepositoryTest {
         assertEquals(CategoryResult.NotFound, categories.deleteOk(unused.id))
 
         // Có khoản đang hiển thị: không xoá được.
-        assertTrue(entries.post(expense("one", "expense-travel")) is PostResult.Saved)
+        assertTrue(entries.post(expense("one", "expense-travel")).ok() is PostResult.Saved)
         assertTrue(all().first { it.id == "expense-travel" }.used)
         assertEquals(CategoryResult.InUse, categories.deleteOk("expense-travel"))
         assertNotNull(all().firstOrNull { it.id == "expense-travel" })
@@ -165,8 +162,8 @@ class CategoryRepositoryTest {
 
     @Test
     fun managedListIncludesHiddenCategoriesWithCounts() = runBlocking {
-        assertTrue(entries.post(expense("one", "expense-food")) is PostResult.Saved)
-        assertTrue(entries.post(expense("two", "expense-food").copy(minuteOfDay = 601)) is PostResult.Saved)
+        assertTrue(entries.post(expense("one", "expense-food")).ok() is PostResult.Saved)
+        assertTrue(entries.post(expense("two", "expense-food").copy(minuteOfDay = 601)).ok() is PostResult.Saved)
         categories.hideOk("expense-food", true)
 
         val food = all().first { it.id == "expense-food" }

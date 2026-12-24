@@ -53,7 +53,7 @@ class ReportScreenTest {
         listOf(
             ManualEntry(expenseId, EntryKind.EXPENSE, 57_312, "expense-food", today.ledgerDate(), today.minuteOfDay(), "Mẫu báo cáo F12"),
             ManualEntry(incomeId, EntryKind.INCOME, 41_000, "income-other", today.ledgerDate(), today.minuteOfDay(), "Mẫu báo cáo F12 thu"),
-        ).forEach { assertTrue(manual.post(it) is PostResult.Saved) }
+        ).forEach { assertTrue(manual.post(it).ok() is PostResult.Saved) }
     }
 
     @After
@@ -73,9 +73,9 @@ class ReportScreenTest {
     fun roomQueryReturnsRecordsInAHalfOpenDateRange() = runBlocking {
         val today = ledgerCalendar().ledgerDate()
         val reports = ReportRepositoryImpl(database)
-        val inside = reports.records(today, "9999-12-31").first().map { it.transaction.id }
+        val inside = reports.records(today, "9999-12-31").first().ok().map { it.transaction.id }
         assertTrue(expenseId in inside && incomeId in inside)
-        assertEquals(emptyList<String>(), reports.records("0001-01-01", today).first().map { it.transaction.id }.filter { it == expenseId || it == incomeId })
+        assertEquals(emptyList<String>(), reports.records("0001-01-01", today).first().ok().map { it.transaction.id }.filter { it == expenseId || it == incomeId })
     }
 
     @Test

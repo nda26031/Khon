@@ -1,5 +1,6 @@
 package com.khonsaving.data.ledger.repository
 
+import com.khonsaving.core.result.asResult
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.mapper.toPostedTransaction
 import com.khonsaving.data.ledger.mapper.toRecentTransaction
@@ -11,9 +12,9 @@ internal class LedgerRepositoryImpl(database: LedgerDatabase) : LedgerRepository
 
     override fun recent(limit: Int) = dao.recent(limit).map { rows ->
         rows.map { it.toRecentTransaction() }
-    }
+    }.asResult()
 
     override fun postedBetween(start: String, end: String) = dao.postedBetween(start, end).map { rows ->
         rows.map { it.toPostedTransaction() }
-    }
+    }.asResult()
 }
