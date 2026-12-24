@@ -53,10 +53,11 @@ internal fun ReportScreen(state: ReportState, onIntent: (ReportIntent) -> Unit) 
                     onAction = { onIntent(ReportIntent.Retry) },
                 )
                 summary == null -> ReportLoading()
+                // Chỉ kỳ hiện tại mới mời ghi khoản; kỳ đã qua hoặc chưa tới thì chỉ báo là chưa có khoản.
                 !summary.hasData -> ReportMessage(
                     title = stringResource(R.string.report_empty_title),
-                    description = stringResource(R.string.report_empty_hint),
-                    action = stringResource(R.string.report_empty_action),
+                    description = if (state.offset == 0) stringResource(R.string.report_empty_hint) else null,
+                    action = if (state.offset == 0) stringResource(R.string.report_empty_action) else null,
                     onAction = { onIntent(ReportIntent.AddEntry) },
                 )
                 else -> {
