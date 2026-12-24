@@ -20,10 +20,10 @@ import com.khonsaving.core.ui.component.KhonInlineError
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextField
 import com.khonsaving.core.ui.component.KhonTextTone
+import com.khonsaving.core.ui.format.messageRes
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.ledger.model.MAX_CATEGORY_LENGTH
-import com.khonsaving.feature.category.presentation.CategoryError
 import com.khonsaving.feature.category.presentation.CategoryIntent
 import com.khonsaving.feature.category.presentation.CategoryState
 
@@ -44,9 +44,9 @@ internal fun CategoryNameDialog(state: CategoryState, onIntent: (CategoryIntent)
             Column {
                 KhonTextField(
                     editor.name, { onIntent(CategoryIntent.ChangeName(it)) }, stringResource(R.string.entry_category_name),
-                    errorMessage = if (editor.error == CategoryError.Name) stringResource(R.string.category_error_name) else null,
+                    errorMessage = if (editor.nameInvalid) stringResource(R.string.category_error_name) else null,
                 )
-                if (editor.error == CategoryError.Storage) KhonInlineError(stringResource(R.string.entry_error_storage))
+                editor.failure?.let { KhonInlineError(stringResource(it.messageRes())) }
             }
         },
         confirmButton = {
@@ -73,7 +73,8 @@ internal fun CategoryDeleteDialog(state: CategoryState, onIntent: (CategoryInten
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KhonText(stringResource(R.string.category_delete_title, category.name), style = KhonType.TitleM)
                 KhonText(stringResource(R.string.category_delete_body), tone = KhonTextTone.Secondary, style = KhonType.BodyM)
-                if (state.deleteFailed) KhonInlineError(stringResource(R.string.category_error_delete))
+                if (state.deleteBlocked) KhonInlineError(stringResource(R.string.category_error_delete))
+                state.deleteFailure?.let { KhonInlineError(stringResource(it.messageRes())) }
                 KhonButton(
                     stringResource(R.string.category_delete), { onIntent(CategoryIntent.ConfirmDelete) },
                     style = KhonButtonStyle.Danger, enabled = !state.busy,

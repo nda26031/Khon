@@ -1,5 +1,6 @@
 package com.khonsaving.domain.ledger.repository
 
+import com.khonsaving.core.result.AppResult
 import com.khonsaving.domain.ledger.model.EntryKind
 import kotlinx.coroutines.flow.Flow
 
@@ -30,10 +31,11 @@ internal fun EntryKind.fallbackCategoryId() = when (this) {
 internal enum class CategoryResult { Done, InvalidName, Duplicate, NotFound, InUse, Protected }
 
 internal interface CategoryRepository {
-    val categories: Flow<List<ManagedCategory>>
+    val categories: Flow<AppResult<List<ManagedCategory>>>
 
-    suspend fun add(kind: EntryKind, name: String): CategoryResult
-    suspend fun rename(id: String, name: String): CategoryResult
-    suspend fun setHidden(id: String, hidden: Boolean): CategoryResult
-    suspend fun delete(id: String): CategoryResult
+    // AppResult.Failure là lỗi hạ tầng; kết quả nghiệp vụ (trùng tên, đã dùng...) nằm trong CategoryResult.
+    suspend fun add(kind: EntryKind, name: String): AppResult<CategoryResult>
+    suspend fun rename(id: String, name: String): AppResult<CategoryResult>
+    suspend fun setHidden(id: String, hidden: Boolean): AppResult<CategoryResult>
+    suspend fun delete(id: String): AppResult<CategoryResult>
 }

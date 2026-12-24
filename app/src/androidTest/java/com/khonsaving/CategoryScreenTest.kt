@@ -9,11 +9,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.khonsaving.core.result.AppError
 import com.khonsaving.core.ui.theme.KhonTheme
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.repository.ManagedCategory
 import com.khonsaving.feature.category.presentation.CategoryEditor
-import com.khonsaving.feature.category.presentation.CategoryError
 import com.khonsaving.feature.category.presentation.CategoryIntent
 import com.khonsaving.feature.category.presentation.CategoryScreen
 import com.khonsaving.feature.category.presentation.CategoryState
@@ -127,7 +127,7 @@ class CategoryScreenTest {
     @Test
     fun nameDialogShowsErrorAndDisablesApplyForBlankName() {
         val intents = mutableListOf<CategoryIntent>()
-        show(loaded.copy(editor = CategoryEditor(null, "", CategoryError.Name))) { intents += it }
+        show(loaded.copy(editor = CategoryEditor(null, "", nameInvalid = true))) { intents += it }
         compose.onNodeWithText("Thêm mới").assertIsDisplayed()
         compose.onNodeWithText("Dùng tên dài 1–30 ký tự và chưa có trong loại này, kể cả danh mục đang ẩn.").assertIsDisplayed()
         compose.onNodeWithText("Áp dụng").assertIsNotEnabled()
@@ -147,7 +147,7 @@ class CategoryScreenTest {
     @Test
     fun deleteDialogConfirmsAndReportsAFailure() {
         val intents = mutableListOf<CategoryIntent>()
-        show(loaded.copy(confirmDeleteId = "expense-health", deleteFailed = true)) { intents += it }
+        show(loaded.copy(confirmDeleteId = "expense-health", deleteBlocked = true)) { intents += it }
         compose.onNodeWithText("Xoá danh mục «Sức khoẻ»?").assertIsDisplayed()
         compose.onNodeWithText("Danh mục vừa có giao dịch hoặc không xoá được. Hãy thử ẩn danh mục này.").assertIsDisplayed()
         compose.onNodeWithText("Giữ lại").performClick()
@@ -158,9 +158,40 @@ class CategoryScreenTest {
     @Test
     fun failedLoadShowsRetryAndLoadingShowsNoAmounts() {
         val intents = mutableListOf<CategoryIntent>()
-        show(CategoryState(loading = false, failed = true)) { intents += it }
+        show(CategoryState(loading = false, loadError = AppError.Storage())) { intents += it }
         compose.onNodeWithText("Không thể xử lý dữ liệu. Hãy thử lại.").assertIsDisplayed()
         compose.onNodeWithText("Thử lại").performClick()
         assertEquals(listOf<CategoryIntent>(CategoryIntent.Retry), intents)
+    }
+
+    @Test
+    fun eachInfrastructureErrorShowsItsOwnMessage() {
+        val messages = mapOf(
+            AppError.Network() to "Không có kết nối mạng. Hãy kiểm tra và thử lại.",
+            AppError.Unauthenticated to "Bạn cần đăng nhập để tiếp tục.",
+            AppError.Permission to "Bạn không có quyền thực hiện thao tác này.",
+            AppError.Unknown() to "Đã có lỗi không xác định. Hãy thử lại.",
+        )
+        val state = androidx.compose.runtime.mutableStateOf(CategoryState(loading = false, loadError = AppError.Storage()))
+        compose.setContent { KhonTheme { CategoryScreen(state.value, {}) } }
+        compose.onNodeWithText("Không thể xử lý dữ liệu. Hãy thử lại.").assertIsDisplayed()
+        for ((error, text) in messages) {
+            state.value = CategoryState(loading = false, loadError = error)
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun deleteDialogShowsAnInfrastructureFailureSeparatelyFromTheBusinessReason() {
+        show(loaded.copy(confirmDeleteId = "expense-health", deleteFailure = AppError.Network()))
+        compose.onNodeWithText("Không có kết nối mạng. Hãy kiểm tra và thử lại.").assertIsDisplayed()
+        compose.onAllNodesWithText("Danh mục vừa có giao dịch hoặc không xoá được. Hãy thử ẩn danh mục này.").assertCountEquals(0)
+    }
+
+    @Test
+    fun nameDialogShowsAStorageFailureAndKeepsTheTypedName() {
+        show(loaded.copy(editor = CategoryEditor("expense-food", "Ăn ngoài", failure = AppError.Storage())))
+        compose.onNodeWithText("Không thể xử lý dữ liệu. Hãy thử lại.").assertIsDisplayed()
+        compose.onNodeWithText("Áp dụng").assertIsDisplayed()
     }
 }

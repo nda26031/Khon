@@ -45,6 +45,10 @@
     <string name="entry_error_category_name">Dùng tên dài 1–30 ký tự và chưa có trong loại này.</string>
     <string name="entry_error_storage">Không thể xử lý dữ liệu. Hãy thử lại.</string>
     <string name="entry_retry">Thử lại</string>
+    <string name="error_network">Không có kết nối mạng. Hãy kiểm tra và thử lại.</string>
+    <string name="error_unauthenticated">Bạn cần đăng nhập để tiếp tục.</string>
+    <string name="error_permission">Bạn không có quyền thực hiện thao tác này.</string>
+    <string name="error_unknown">Đã có lỗi không xác định. Hãy thử lại.</string>
     <string name="entry_resume_title">Có khoản ghi dở</string>
     <string name="entry_resume_description">Tiếp tục khoản đã giữ hoặc mở một form mới.</string>
     <string name="entry_resume">Tiếp tục nháp</string>

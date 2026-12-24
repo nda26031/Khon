@@ -15,6 +15,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonToastState
 import com.khonsaving.core.ui.component.KhonToastTone
+import com.khonsaving.core.ui.format.messageRes
 
 @Composable
 internal fun CategoryRoute(
@@ -32,6 +33,7 @@ internal fun CategoryRoute(
                 when (effect) {
                     CategoryEffect.Close -> currentClose()
                     is CategoryEffect.Notify -> messages.show(effect.message(context), KhonToastTone.Success)
+                    is CategoryEffect.Failed -> messages.show(context.getString(effect.error.messageRes()), KhonToastTone.Danger)
                 }
             }
         }

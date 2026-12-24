@@ -26,6 +26,7 @@ import com.khonsaving.core.ui.component.KhonListRow
 import com.khonsaving.core.ui.component.KhonSkeletonListRow
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
+import com.khonsaving.core.ui.format.messageRes
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.ledger.model.EntryKind
@@ -51,8 +52,8 @@ internal fun CategoryScreen(state: CategoryState, onIntent: (CategoryIntent) -> 
                 val label = stringResource(R.string.loading_content)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { KhonSkeletonListRow(label) } }
             }
-            state.failed -> {
-                KhonInlineError(stringResource(R.string.entry_error_storage))
+            state.loadError != null -> {
+                KhonInlineError(stringResource(state.loadError.messageRes()))
                 KhonButton(stringResource(R.string.entry_retry), { onIntent(CategoryIntent.Retry) })
             }
             else -> Column(
