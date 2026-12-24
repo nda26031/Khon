@@ -55,7 +55,7 @@ internal class HistoryRepositoryImpl(
     }
 }
 
-private fun LedgerRecord.toHistoryRecord() = HistoryRecord(
+internal fun LedgerRecord.toHistoryRecord() = HistoryRecord(
     transaction.toPostedTransaction(), transaction.categoryId, categoryName, categoryIcon, categoryColor,
     transaction.note, transaction.origin, transaction.updatedAt,
 )

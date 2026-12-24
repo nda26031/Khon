@@ -122,4 +122,59 @@
     <string name="history_discard_edit">Bỏ thay đổi?</string>
     <string name="history_discard_edit_description">Các thay đổi chưa lưu sẽ bị bỏ.</string>
     <string name="history_edit_changed">Khoản đã thay đổi hoặc đã được xoá. Mở lại từ Lịch sử để tiếp tục.</string>
+    <string name="report_period_week">Tuần</string>
+    <string name="report_period_month">Tháng</string>
+    <string name="report_period_year">Năm</string>
+    <string name="report_period_tabs">Kỳ báo cáo</string>
+    <string name="report_open_calendar">Mở lịch chi tiêu</string>
+    <string name="report_previous">Kỳ trước</string>
+    <string name="report_next">Kỳ sau</string>
+    <string name="report_week_title">%1$s - %2$s</string>
+    <string name="report_month_title">Tháng %1$d/%2$d</string>
+    <string name="report_year_title">Năm %1$d</string>
+    <string name="report_spent_income">Đã chi · Thu %1$sđ</string>
+    <string name="report_spent_week">Đã chi tuần này</string>
+    <string name="report_spent_week_past">Đã chi trong tuần</string>
+    <string name="report_as_of">Tính đến %1$s, %2$s</string>
+    <string name="report_whole_week">Tổng cả tuần</string>
+    <string name="report_less">Ít hơn %1$sđ so với %2$s</string>
+    <string name="report_more">Nhiều hơn %1$sđ so với %2$s</string>
+    <string name="report_same">Bằng %1$s</string>
+    <string name="report_no_previous">Kỳ trước chưa có khoản chi để so sánh</string>
+    <string name="report_compare_range">%1$d–%2$d/%3$d</string>
+    <string name="report_average">Trung bình %1$sđ mỗi tháng</string>
+    <string name="report_by_category">Chi theo danh mục</string>
+    <string name="report_percent">%1$d%% tổng chi</string>
+    <string name="report_no_expense">Kỳ này chỉ có khoản thu, chưa có khoản chi.</string>
+    <string name="report_empty_title">Kỳ này chưa có khoản nào</string>
+    <string name="report_empty_hint">Ghi một khoản để xem xu hướng và danh mục.</string>
+    <string name="report_empty_action">Ghi khoản</string>
+    <string name="report_month_short">T%1$d</string>
+    <string name="report_unit_thousand">%1$sk</string>
+    <string name="report_unit_million">%1$str</string>
+    <string name="report_bar_description">%1$s: %2$sđ</string>
+    <string name="report_calendar_title">Lịch chi tiêu</string>
+    <string name="report_day_title">%1$s, %2$s</string>
+    <string name="report_day_empty">Không có khoản nào trong ngày này.</string>
+    <string name="report_amount_expense">−%1$sđ</string>
+    <string name="report_amount_income">+%1$sđ</string>
+    <string name="report_day_description">Ngày %1$d, chi %2$sđ</string>
+    <string-array name="report_weekdays_short">
+        <item>T2</item>
+        <item>T3</item>
+        <item>T4</item>
+        <item>T5</item>
+        <item>T6</item>
+        <item>T7</item>
+        <item>CN</item>
+    </string-array>
+    <string-array name="report_weekdays_long">
+        <item>Thứ Hai</item>
+        <item>Thứ Ba</item>
+        <item>Thứ Tư</item>
+        <item>Thứ Năm</item>
+        <item>Thứ Sáu</item>
+        <item>Thứ Bảy</item>
+        <item>Chủ nhật</item>
+    </string-array>
 </resources>

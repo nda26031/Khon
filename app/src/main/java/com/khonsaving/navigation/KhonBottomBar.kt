@@ -56,7 +56,7 @@ internal fun KhonBottomBar(
             val top = NotchTop.toPx()
             fun dx(offset: Int) = center + offset.dp.toPx()
             fun dy(offset: Int) = top + offset.dp.toPx()
-            // Figma component 8:344. Keep the notch centered as the bar width changes.
+            // Component Figma 8:344. Giữ phần khuyết nằm chính giữa khi độ rộng thanh thay đổi.
             val surface = Path().apply {
                 moveTo(0f, top)
                 lineTo(dx(-54), top)

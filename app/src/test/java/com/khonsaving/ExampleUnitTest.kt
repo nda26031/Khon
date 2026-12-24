@@ -5,9 +5,9 @@ import org.junit.Test
 import org.junit.Assert.*
 
 /**
- * Example local unit test, which will execute on the development machine (host).
+ * Kiểm thử đơn vị mẫu, chạy trên máy phát triển (host).
  *
- * See [testing documentation](http://d.android.com/tools/testing).
+ * Xem [tài liệu kiểm thử](http://d.android.com/tools/testing).
  */
 class ExampleUnitTest {
     @Test

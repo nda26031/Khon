@@ -99,7 +99,7 @@ internal fun KhonLogo(
     modifier: Modifier = Modifier,
     tone: KhonLogoTone = KhonLogoTone.Color,
 ) {
-    // OnHero and Color in dark mode share the white and mint artwork.
+    // OnHero và Color ở chế độ tối dùng chung bộ hình trắng và xanh bạc hà.
     val drawable = if (tone == KhonLogoTone.OnHero || LocalKhonDarkTheme.current) {
         R.drawable.khon_logo_on_hero
     } else {

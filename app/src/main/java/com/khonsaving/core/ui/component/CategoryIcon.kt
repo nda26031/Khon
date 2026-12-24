@@ -18,17 +18,7 @@ import com.khonsaving.core.ui.theme.LocalKhonColors
 @Composable
 internal fun CategoryIcon(iconKey: String?, colorKey: String?, diameter: Dp, selected: Boolean = false) {
     val colors = LocalKhonColors.current
-    val color = when (colorKey) {
-        "food" -> KhonCategoryColors.Food
-        "travel" -> KhonCategoryColors.Transport
-        "shopping" -> KhonCategoryColors.Shopping
-        "bills" -> KhonCategoryColors.Bills
-        "health" -> KhonCategoryColors.Health
-        "study" -> KhonCategoryColors.Education
-        "income" -> KhonCategoryColors.Income
-        "other" -> KhonCategoryColors.Other
-        else -> colors.soft
-    }
+    val color = khonCategoryColor(colorKey, colors.soft)
     val icon = when (iconKey) {
         "food" -> KhonGlyph.Food
         "car" -> KhonGlyph.Car
@@ -55,4 +45,16 @@ internal fun CategoryIcon(iconKey: String?, colorKey: String?, diameter: Dp, sel
             )
         }
     }
+}
+
+internal fun khonCategoryColor(colorKey: String?, fallback: Color): Color = when (colorKey) {
+    "food" -> KhonCategoryColors.Food
+    "travel" -> KhonCategoryColors.Transport
+    "shopping" -> KhonCategoryColors.Shopping
+    "bills" -> KhonCategoryColors.Bills
+    "health" -> KhonCategoryColors.Health
+    "study" -> KhonCategoryColors.Education
+    "income" -> KhonCategoryColors.Income
+    "other" -> KhonCategoryColors.Other
+    else -> fallback
 }

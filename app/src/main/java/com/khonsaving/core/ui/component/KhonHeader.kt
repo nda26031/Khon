@@ -37,7 +37,7 @@ internal data class KhonHeaderTextAction(
     val onClick: () -> Unit,
 )
 
-/** Place inside the screen's padded content so navigation insets are applied once. */
+/** Đặt bên trong vùng nội dung đã có padding của màn để inset điều hướng chỉ được áp dụng một lần. */
 @Composable
 internal fun KhonHeader(
     label: String? = null,
