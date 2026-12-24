@@ -29,6 +29,7 @@ import com.khonsaving.core.ui.component.KhonToastHost
 import com.khonsaving.core.ui.component.KhonToastTone
 import com.khonsaving.core.ui.component.rememberKhonToastState
 import com.khonsaving.core.ui.component.KhonTextTone
+import com.khonsaving.feature.category.presentation.CategoryRoute as CategoryContent
 import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
 import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
 import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryContent
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 @Serializable private data object HomeRoute
 @Serializable private data object ReportRoute
 @Serializable private data object ReportCalendarDestination
+@Serializable private data object CategoriesDestination
 @Serializable private data object HistoryRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object ScanRoute
@@ -70,7 +72,6 @@ internal fun AppShell() {
     val undoneMessage = stringResource(R.string.entry_undone)
     val myQrMessage = stringResource(R.string.home_my_qr_soon)
     val pendingMessage = stringResource(R.string.home_pending_soon)
-    val categoriesMessage = stringResource(R.string.home_categories_soon)
     val entry by controller.currentBackStackEntryAsState()
     val currentDestination = entry?.destination
     val selectedTab = MainTab.entries.firstOrNull {
@@ -124,11 +125,14 @@ internal fun AppShell() {
                         }
                     },
                     openRecord = { id -> controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true } },
-                    // Ba lối tắt chưa có màn đích (F06, QR của tôi, quản lý danh mục): mỗi lối báo riêng.
+                    // QR của tôi và Khoản chờ chưa có màn đích (F16, F06): mỗi lối báo riêng.
                     openMyQr = { scope.launch { messages.show(myQrMessage, KhonToastTone.Info) } },
                     openPending = { scope.launch { messages.show(pendingMessage, KhonToastTone.Info) } },
-                    openCategories = { scope.launch { messages.show(categoriesMessage, KhonToastTone.Info) } },
+                    openCategories = { controller.navigate(CategoriesDestination) { launchSingleTop = true } },
                 )
+            }
+            composable<CategoriesDestination> {
+                CategoryContent(close = { controller.popBackStack() }, messages = messages)
             }
             composable<EntryRoute> {
                 EntryContent(close = { undone ->
