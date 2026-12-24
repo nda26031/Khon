@@ -30,11 +30,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
-import com.khonsaving.designsystem.KhonIcon
-import com.khonsaving.ui.theme.KhonSpacing
-import com.khonsaving.ui.theme.KhonTheme
-import com.khonsaving.ui.theme.KhonThemeMode
-import com.khonsaving.ui.theme.LocalKhonColors
+import com.khonsaving.core.ui.component.KhonIcon
+import com.khonsaving.core.ui.theme.KhonSpacing
+import com.khonsaving.core.ui.theme.KhonTheme
+import com.khonsaving.core.ui.theme.KhonThemeMode
+import com.khonsaving.core.ui.theme.LocalKhonColors
 
 private val ScanSize = 64.dp
 private val NotchTop = ScanSize / 2

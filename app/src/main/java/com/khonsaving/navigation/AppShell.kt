@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,16 +27,20 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.khonsaving.R
-import com.khonsaving.ui.theme.KhonSpacing
-import com.khonsaving.ui.theme.KhonType
-import com.khonsaving.ui.theme.LocalKhonColors
+import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
+import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
+import com.khonsaving.core.ui.theme.KhonSpacing
+import com.khonsaving.core.ui.theme.KhonType
+import com.khonsaving.core.ui.theme.LocalKhonColors
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.launch
 
 @Serializable private data object HomeRoute
 @Serializable private data object ReportRoute
 @Serializable private data object HistoryRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object ScanRoute
+@Serializable private data class EntryRoute(val kind: String)
 
 internal enum class MainTab(
     val route: Any,
@@ -48,6 +56,10 @@ internal enum class MainTab(
 @Composable
 internal fun AppShell() {
     val controller = rememberNavController()
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undoneMessage = stringResource(R.string.entry_undone)
+    val futureMessage = stringResource(R.string.home_shortcut_pending)
     val entry by controller.currentBackStackEntryAsState()
     val currentDestination = entry?.destination
     val selectedTab = MainTab.entries.firstOrNull {
@@ -57,6 +69,7 @@ internal fun AppShell() {
     Scaffold(
         containerColor = LocalKhonColors.current.page,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(messages) },
         bottomBar = {
             if (selectedTab != null) {
                 KhonBottomBar(
@@ -89,7 +102,25 @@ internal fun AppShell() {
                     end = KhonSpacing.Large,
                 ),
         ) {
-            composable<HomeRoute> { DestinationPlaceholder(R.string.destination_home) }
+            composable<HomeRoute> {
+                HomeContent(
+                    openEntry = { kind -> controller.navigate(EntryRoute(kind.name)) { launchSingleTop = true } },
+                    openHistory = {
+                        controller.navigate(HistoryRoute) {
+                            popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    futureShortcut = { scope.launch { messages.showSnackbar(futureMessage) } },
+                )
+            }
+            composable<EntryRoute> {
+                EntryContent(close = { undone ->
+                    controller.popBackStack()
+                    if (undone) scope.launch { messages.showSnackbar(undoneMessage) }
+                })
+            }
             composable<ReportRoute> { DestinationPlaceholder(R.string.destination_report) }
             composable<HistoryRoute> { DestinationPlaceholder(R.string.destination_history) }
             composable<SettingsRoute> { DestinationPlaceholder(R.string.destination_settings) }

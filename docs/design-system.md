@@ -1,6 +1,6 @@
 # Component Compose của Khôn
 
-Các component dùng chung nằm trong package `com.khonsaving.designsystem`. Đặt chúng trong `KhonTheme` để lấy đúng màu và kiểu chữ ở chế độ Sáng, Tối và Theo máy. Thiết kế tham chiếu nằm ở [Figma · 02 Components](https://www.figma.com/design/r1urSxQxqKHZr0AttVcQ8p/Untitled?node-id=7-143).
+Các component dùng chung nằm trong `com.khonsaving.core.ui.component`. `KhonTheme` thuộc `com.khonsaving.core.ui.theme` và cung cấp màu cùng kiểu chữ cho Sáng, Tối và Theo máy. [Figma · 02 Components](https://www.figma.com/design/r1urSxQxqKHZr0AttVcQ8p/Untitled?node-id=7-143).
 
 | Component | Biến thể và cách dùng |
 |---|---|

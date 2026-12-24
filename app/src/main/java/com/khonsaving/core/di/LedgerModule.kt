@@ -1,0 +1,42 @@
+package com.khonsaving.core.di
+
+import android.content.Context
+import androidx.room.Room
+import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
+import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
+import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
+import com.khonsaving.domain.ledger.repository.LedgerRepository
+import com.khonsaving.domain.ledger.repository.ManualEntryRepository
+import com.khonsaving.domain.ledger.usecase.ObserveLedgerOverviewUseCase
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object LedgerModule {
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): LedgerDatabase =
+        Room.databaseBuilder(
+            context,
+            LedgerDatabase::class.java,
+            File(context.noBackupFilesDir, "khon-ledger.db").absolutePath,
+        ).build()
+
+    @Provides
+    @Singleton
+    fun ledgerRepository(database: LedgerDatabase): LedgerRepository = LedgerRepositoryImpl(database)
+
+    @Provides
+    @Singleton
+    fun manualEntryRepository(database: LedgerDatabase): ManualEntryRepository = ManualEntryRepositoryImpl(database)
+
+    @Provides
+    fun observeLedgerOverview(repository: LedgerRepository): ObserveLedgerOverviewUseCase =
+        ObserveLedgerOverviewUseCase(repository)
+}

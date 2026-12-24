@@ -1,0 +1,296 @@
+package com.khonsaving.feature.entry.presentation
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.domain.ledger.model.EntryKind
+import com.khonsaving.domain.ledger.model.ManualEntry
+import com.khonsaving.domain.ledger.model.appendAmount
+import com.khonsaving.domain.ledger.model.defaultCategoryId
+import com.khonsaving.domain.ledger.model.ledgerCalendar
+import com.khonsaving.domain.ledger.model.ledgerDate
+import com.khonsaving.domain.ledger.model.minuteOfDay
+import com.khonsaving.domain.ledger.repository.KeepDraftResult
+import com.khonsaving.domain.ledger.repository.ManualEntryRepository
+import com.khonsaving.domain.ledger.repository.PostResult
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+internal class EntryViewModel @Inject constructor(
+    private val ledger: ManualEntryRepository,
+    private val savedState: SavedStateHandle,
+) : MviViewModel<EntryState, EntryIntent, EntryEffect>(restoreState(savedState)) {
+    private var retryAction: (suspend () -> Unit)? = null
+    private var categoryJob: Job? = null
+
+    init {
+        initialize()
+    }
+
+    override fun onIntent(intent: EntryIntent) {
+        when (intent) {
+            EntryIntent.Close -> close()
+            EntryIntent.DismissDraftOffer -> if (!state.value.busy) emit(EntryEffect.Close)
+            is EntryIntent.ChooseDraft -> chooseDraft(intent.resume)
+            is EntryIntent.ChooseKind -> chooseKind(intent.kind)
+            is EntryIntent.EnterDigits -> enterDigits(intent.digits)
+            EntryIntent.Backspace -> change { it.copy(amountVnd = it.amountVnd / 10) }
+            EntryIntent.OpenCategories -> updatePresentation { copy(showCategories = true) }
+            EntryIntent.DismissCategories -> updatePresentation {
+                copy(showCategories = false, error = error.takeUnless { it == EntryError.CategoryName })
+            }
+            is EntryIntent.ChooseCategory -> {
+                change { it.copy(categoryId = intent.id) }
+                updatePresentation { copy(showCategories = false) }
+            }
+            is EntryIntent.AddCategory -> addCategory(intent.name)
+            EntryIntent.OpenDetails -> updatePresentation {
+                copy(details = EntryDetails(entry.date, entry.minuteOfDay, entry.note))
+            }
+            EntryIntent.DismissDetails -> updatePresentation { copy(details = null) }
+            EntryIntent.PickDate -> state.value.details?.let { emit(EntryEffect.ShowDatePicker(it.date)) }
+            EntryIntent.PickTime -> state.value.details?.let { emit(EntryEffect.ShowTimePicker(it.minuteOfDay)) }
+            is EntryIntent.ChangeDate -> updateDetails { copy(date = intent.date) }
+            is EntryIntent.ChangeTime -> updateDetails { copy(minuteOfDay = intent.minuteOfDay) }
+            is EntryIntent.ChangeNote -> updateDetails { copy(note = intent.note) }
+            EntryIntent.ApplyDetails -> applyDetails()
+            EntryIntent.Save -> save()
+            EntryIntent.DismissExit -> updatePresentation { copy(showExit = false) }
+            is EntryIntent.KeepDraft -> keepDraft(intent.replace)
+            EntryIntent.CancelReplacement -> updatePresentation { copy(draftConflict = false) }
+            EntryIntent.DiscardDraft -> discardDraft()
+            EntryIntent.Undo -> undo()
+            EntryIntent.AddAnother -> addAnother()
+            EntryIntent.Retry -> retryAction?.let { runStorage(it) }
+        }
+    }
+
+    private fun close() {
+        val current = state.value
+        if (current.busy) return
+        if (current.dirty && current.saved == null && current.draftOffer == null) {
+            updatePresentation { copy(showExit = true) }
+        } else {
+            emit(EntryEffect.Close)
+        }
+    }
+
+    private fun initialize() {
+        runStorage {
+            ledger.seedCategories()
+            val entry = state.value.entry
+            when (val posted = ledger.existingResult(entry.id)) {
+                is PostResult.Saved -> setState { copy(saved = posted) }
+                PostResult.AlreadyUndone -> sendEffect(EntryEffect.Undone)
+                PostResult.Discarded -> sendEffect(EntryEffect.Close)
+                else -> {
+                    val dirty = savedState.get<Boolean>("entry.dirty") == true
+                    val offer = if (savedState.get<Boolean>("entry.started") == true) {
+                        savedState.get<String>("entry.offer")
+                    } else {
+                        ledger.currentDraft(entry.kind)
+                    }
+                    setState { copy(dirty = dirty, draftOffer = offer) }
+                }
+            }
+            remember()
+            observeCategories()
+        }
+    }
+
+    private fun observeCategories() {
+        categoryJob?.cancel()
+        categoryJob = viewModelScope.launch {
+            ledger.categories.catch {
+                setState { copy(error = EntryError.Storage) }
+                retryAction = { observeCategories() }
+            }.collect { items -> setState { copy(categories = items) } }
+        }
+    }
+
+    private fun chooseDraft(continueDraft: Boolean) {
+        val id = state.value.draftOffer ?: return
+        runStorage {
+            val draft = if (continueDraft) ledger.loadDraft(id) else null
+            setState {
+                copy(entry = draft ?: entry, dirty = false, draftOffer = null)
+            }
+            remember()
+        }
+    }
+
+    private fun chooseKind(kind: EntryKind) {
+        if (state.value.entry.kind != kind) change { it.copy(kind = kind, categoryId = kind.defaultCategoryId()) }
+    }
+
+    private fun enterDigits(digits: String) {
+        if (state.value.busy) return
+        val next = appendAmount(state.value.entry.amountVnd, digits)
+        if (next == null) setState { copy(error = EntryError.AmountLimit) }
+        else change { it.copy(amountVnd = next) }
+    }
+
+    private fun applyDetails() {
+        val details = state.value.details ?: return
+        change { it.copy(date = details.date, minuteOfDay = details.minuteOfDay, note = details.note) }
+        updatePresentation { copy(details = null) }
+    }
+
+    private fun addCategory(name: String) {
+        runStorage {
+            val category = ledger.addCategory(state.value.entry.kind, name)
+            if (category == null) setState { copy(error = EntryError.CategoryName) }
+            else {
+                setState {
+                    copy(entry = entry.copy(categoryId = category.id), dirty = true, showCategories = false)
+                }
+                remember()
+            }
+        }
+    }
+
+    private fun save() {
+        if (state.value.entry.amountVnd == 0L) {
+            setState { copy(error = EntryError.AmountRequired) }
+            return
+        }
+        runStorage {
+            when (val result = ledger.post(state.value.entry)) {
+                is PostResult.Saved -> setState { copy(saved = result) }
+                PostResult.InvalidCategory -> setState { copy(error = EntryError.Category) }
+                PostResult.InvalidFields -> setState { copy(error = EntryError.Fields) }
+                PostResult.AlreadyUndone -> sendEffect(EntryEffect.Undone)
+                PostResult.Discarded -> sendEffect(EntryEffect.Close)
+            }
+        }
+    }
+
+    private fun keepDraft(replace: Boolean) = runStorage {
+        when (ledger.keepDraft(state.value.entry, replace)) {
+            KeepDraftResult.Kept, KeepDraftResult.Closed -> sendEffect(EntryEffect.Close)
+            KeepDraftResult.Occupied -> updatePresentation { copy(draftConflict = true) }
+        }
+    }
+
+    private fun discardDraft() = runStorage {
+        ledger.discardDraft(state.value.entry.id)
+        sendEffect(EntryEffect.Close)
+    }
+
+    private fun undo() = runStorage {
+        val saved = state.value.saved ?: return@runStorage
+        ledger.undo(saved.id)
+        sendEffect(EntryEffect.Undone)
+    }
+
+    private fun addAnother() {
+        val saved = state.value.saved ?: return
+        if (state.value.busy) return
+        val entry = newEntry(saved.kind)
+        setState {
+            copy(entry = entry, saved = null, dirty = false, error = null)
+        }
+        remember()
+    }
+
+    private fun updatePresentation(update: EntryState.() -> EntryState) {
+        setState(update)
+        remember()
+    }
+
+    private fun updateDetails(update: EntryDetails.() -> EntryDetails) =
+        updatePresentation { copy(details = details?.update()) }
+
+    private fun emit(effect: EntryEffect) {
+        viewModelScope.launch { sendEffect(effect) }
+    }
+
+    private fun change(update: (ManualEntry) -> ManualEntry) {
+        if (state.value.busy || state.value.saved != null) return
+        setState {
+            val next = update(entry)
+            copy(entry = next, dirty = dirty || next != entry, error = null)
+        }
+        remember()
+    }
+
+    private fun runStorage(action: suspend () -> Unit) {
+        if (state.value.busy) return
+        setState { copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                withLoading { action() }
+                retryAction = null
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                retryAction = action
+                setState { copy(error = EntryError.Storage) }
+            } finally {
+                setState { copy(busy = false) }
+            }
+        }
+    }
+
+    private fun remember() {
+        val current = state.value
+        val entry = current.entry
+        savedState["entry.id"] = entry.id
+        savedState["entry.kind"] = entry.kind.name
+        savedState["entry.amount"] = entry.amountVnd
+        savedState["entry.category"] = entry.categoryId
+        savedState["entry.date"] = entry.date
+        savedState["entry.minute"] = entry.minuteOfDay
+        savedState["entry.note"] = entry.note
+        savedState["entry.dirty"] = current.dirty
+        savedState["entry.started"] = true
+        savedState["entry.offer"] = current.draftOffer
+        savedState["entry.categoriesOpen"] = current.showCategories
+        savedState["entry.details.date"] = current.details?.date
+        savedState["entry.details.minute"] = current.details?.minuteOfDay
+        savedState["entry.details.note"] = current.details?.note
+        savedState["entry.exitOpen"] = current.showExit
+        savedState["entry.draftConflict"] = current.draftConflict
+    }
+}
+
+private fun newEntry(kind: EntryKind): ManualEntry {
+    val now = ledgerCalendar()
+    return ManualEntry(UUID.randomUUID().toString(), kind, 0, kind.defaultCategoryId(), now.ledgerDate(), now.minuteOfDay(), "")
+}
+
+private fun restoreState(savedState: SavedStateHandle): EntryState {
+    val id = savedState.get<String>("entry.id")
+    val entry = if (id == null) {
+        newEntry(EntryKind.valueOf(requireNotNull(savedState.get<String>("kind"))))
+    } else {
+        ManualEntry(
+            id,
+            EntryKind.valueOf(requireNotNull(savedState.get<String>("entry.kind"))),
+            requireNotNull(savedState.get<Long>("entry.amount")),
+            requireNotNull(savedState.get<String>("entry.category")),
+            requireNotNull(savedState.get<String>("entry.date")),
+            requireNotNull(savedState.get<Int>("entry.minute")),
+            savedState.get<String>("entry.note").orEmpty(),
+        )
+    }
+    return EntryState(
+        entry = entry,
+        showCategories = savedState.get<Boolean>("entry.categoriesOpen") == true,
+        details = savedState.get<String>("entry.details.date")?.let { date ->
+            EntryDetails(
+                date,
+                requireNotNull(savedState.get<Int>("entry.details.minute")),
+                savedState.get<String>("entry.details.note").orEmpty(),
+            )
+        },
+        showExit = savedState.get<Boolean>("entry.exitOpen") == true,
+        draftConflict = savedState.get<Boolean>("entry.draftConflict") == true,
+    )
+}

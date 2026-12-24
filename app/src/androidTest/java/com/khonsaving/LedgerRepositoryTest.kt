@@ -1,0 +1,87 @@
+package com.khonsaving
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
+import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
+import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
+import com.khonsaving.domain.ledger.model.EntryKind
+import com.khonsaving.domain.ledger.model.ManualEntry
+import com.khonsaving.domain.ledger.repository.KeepDraftResult
+import com.khonsaving.domain.ledger.repository.LedgerRepository
+import com.khonsaving.domain.ledger.repository.ManualEntryRepository
+import com.khonsaving.domain.ledger.repository.PostResult
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LedgerRepositoryTest {
+    private lateinit var database: LedgerDatabase
+    private lateinit var ledger: LedgerRepository
+    private lateinit var entryRepository: ManualEntryRepository
+
+    @Before
+    fun open() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        database = Room.inMemoryDatabaseBuilder(context, LedgerDatabase::class.java).build()
+        ledger = LedgerRepositoryImpl(database)
+        entryRepository = ManualEntryRepositoryImpl(database) { 1_770_000_000_000L }
+    }
+
+    @After
+    fun close() = database.close()
+
+    @Test
+    fun concurrentSaveCreatesOneRowAndUndoCannotBeReposted() = runBlocking {
+        entryRepository.seedCategories()
+        entryRepository.seedCategories()
+        val first = expense("one")
+        entryRepository.keepDraft(first, replace = false)
+        val results = List(2) { async { entryRepository.post(first) } }.awaitAll()
+        assertTrue(results.all { it is PostResult.Saved })
+        assertEquals(listOf("one"), ledger.recent(10).first().map { it.transaction.id })
+        assertEquals(null, entryRepository.currentDraft(EntryKind.EXPENSE))
+
+        val second = first.copy(id = "two", date = "2025-01-02", minuteOfDay = 0)
+        assertTrue(entryRepository.post(second) is PostResult.Saved)
+        assertEquals(listOf("one"), ledger.postedBetween("2025-01-01", "2025-01-02").first().map { it.id })
+        entryRepository.undo(first.id)
+        entryRepository.undo(first.id)
+        assertEquals(PostResult.AlreadyUndone, entryRepository.post(first))
+        assertEquals(listOf("two"), ledger.recent(10).first().map { it.transaction.id })
+    }
+
+    @Test
+    fun keepingAnotherDraftRequiresExplicitReplacementAndNoDraftCountsInTheLedger() = runBlocking {
+        entryRepository.seedCategories()
+        val oldExpense = expense("old")
+        val newExpense = expense("new")
+        val income = expense("income").copy(kind = EntryKind.INCOME, categoryId = "income-other")
+        assertEquals(KeepDraftResult.Kept, entryRepository.keepDraft(oldExpense, replace = false))
+        assertEquals(KeepDraftResult.Kept, entryRepository.keepDraft(income, replace = false))
+        assertEquals(KeepDraftResult.Occupied, entryRepository.keepDraft(newExpense, replace = false))
+        assertEquals(oldExpense, entryRepository.loadDraft(oldExpense.id))
+        assertTrue(ledger.recent(10).first().isEmpty())
+        assertEquals(KeepDraftResult.Kept, entryRepository.keepDraft(newExpense, replace = true))
+        assertEquals(newExpense.id, entryRepository.currentDraft(EntryKind.EXPENSE))
+        assertEquals(income.id, entryRepository.currentDraft(EntryKind.INCOME))
+        assertEquals(PostResult.Discarded, entryRepository.post(oldExpense))
+
+        entryRepository.discardDraft(newExpense.id)
+        assertEquals(PostResult.Discarded, entryRepository.post(newExpense))
+        assertEquals(PostResult.InvalidCategory, entryRepository.post(expense("wrong-category").copy(categoryId = "income-other")))
+        assertTrue(ledger.recent(10).first().isEmpty())
+    }
+
+    private fun expense(id: String) =
+        ManualEntry(id, EntryKind.EXPENSE, 50_000, "expense-food", "2025-01-01", 1439, "Mẫu")
+}
