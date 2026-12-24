@@ -24,16 +24,20 @@ internal class HomeViewModel @Inject constructor(
     private val observeLedgerOverview: ObserveLedgerOverviewUseCase,
 ) : MviViewModel<HomeState, HomeIntent, HomeEffect>(HomeState()) {
     private val refresh = MutableStateFlow(0)
+    private val selectedMonth = MutableStateFlow<HomeMonth?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun observeOverview() {
         // Thử lại hoặc sang ngày mới đều dựng lại luồng với "hôm nay" và "tháng này" mới.
-        combine(refresh, ledgerDayChanges()) { _, _ -> }.flatMapLatest {
+        combine(refresh, ledgerDayChanges(), selectedMonth) { _, _, selected -> selected }.flatMapLatest { selected ->
             val today = ledgerCalendar()
             val dateMillis = today.timeInMillis
-            observeLedgerOverview(today)
-                .map { HomeState(dateMillis, it, loading = false) }
-                .catch { emit(HomeState(dateMillis, failed = true, loading = false)) }
+            // Chưa chọn tháng thì luôn theo tháng của hôm nay, kể cả khi sang tháng mới.
+            val month = selected?.toCalendar() ?: today
+            val period = month.toHomeMonth()
+            observeLedgerOverview(today, month)
+                .map { HomeState(dateMillis, it, period, loading = false) }
+                .catch { emit(HomeState(dateMillis, period = period, failed = true, loading = false)) }
         }.collect { next -> setState { next } }
     }
 
@@ -41,7 +45,14 @@ internal class HomeViewModel @Inject constructor(
         val effect = when (intent) {
             is HomeIntent.OpenEntry -> HomeEffect.OpenEntry(intent.kind)
             HomeIntent.OpenHistory -> HomeEffect.OpenHistory
-            HomeIntent.OpenShortcut -> HomeEffect.OpenShortcut
+            is HomeIntent.OpenRecord -> HomeEffect.OpenRecord(intent.id)
+            HomeIntent.OpenMyQr -> HomeEffect.OpenMyQr
+            HomeIntent.OpenPending -> HomeEffect.OpenPending
+            HomeIntent.OpenCategories -> HomeEffect.OpenCategories
+            is HomeIntent.SelectMonth -> {
+                selectedMonth.value = intent.month
+                return
+            }
             HomeIntent.Retry -> {
                 refresh.update { it + 1 }
                 return

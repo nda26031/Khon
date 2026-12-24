@@ -68,7 +68,9 @@ internal fun AppShell() {
     val messages = rememberKhonToastState()
     val scope = rememberCoroutineScope()
     val undoneMessage = stringResource(R.string.entry_undone)
-    val futureMessage = stringResource(R.string.home_shortcut_pending)
+    val myQrMessage = stringResource(R.string.home_my_qr_soon)
+    val pendingMessage = stringResource(R.string.home_pending_soon)
+    val categoriesMessage = stringResource(R.string.home_categories_soon)
     val entry by controller.currentBackStackEntryAsState()
     val currentDestination = entry?.destination
     val selectedTab = MainTab.entries.firstOrNull {
@@ -121,7 +123,11 @@ internal fun AppShell() {
                             restoreState = true
                         }
                     },
-                    futureShortcut = { scope.launch { messages.show(futureMessage, KhonToastTone.Info) } },
+                    openRecord = { id -> controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true } },
+                    // Ba lối tắt chưa có màn đích (F06, QR của tôi, quản lý danh mục): mỗi lối báo riêng.
+                    openMyQr = { scope.launch { messages.show(myQrMessage, KhonToastTone.Info) } },
+                    openPending = { scope.launch { messages.show(pendingMessage, KhonToastTone.Info) } },
+                    openCategories = { scope.launch { messages.show(categoriesMessage, KhonToastTone.Info) } },
                 )
             }
             composable<EntryRoute> {

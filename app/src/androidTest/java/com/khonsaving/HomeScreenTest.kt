@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.khonsaving.core.ui.theme.KhonTheme
@@ -13,7 +14,10 @@ import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.LedgerOverview
 import com.khonsaving.domain.ledger.model.PostedTransaction
 import com.khonsaving.domain.ledger.model.RecentTransaction
+import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.feature.home.presentation.HomeIntent
+import com.khonsaving.feature.home.presentation.HomeMonth
+import com.khonsaving.feature.home.presentation.toHomeMonth
 import com.khonsaving.feature.home.presentation.HomeScreen
 import com.khonsaving.feature.home.presentation.HomeState
 import java.math.BigInteger
@@ -90,5 +94,76 @@ class HomeScreenTest {
         // Hai số nhỏ ở thẻ tổng quan chỉ còn dấu chấm, không kèm "đ" (Figma 05).
         compose.onAllNodesWithText("••••").assertCountEquals(2 + recent.size)
         compose.onNodeWithContentDescription("Hiện các số tiền trên Trang chủ").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingARecentRowOpensThatTransactionById() {
+        var intent: HomeIntent? = null
+        show(filled) { intent = it }
+        compose.onNodeWithText("Ăn uống").performClick()
+        assertEquals(HomeIntent.OpenRecord("2"), intent)
+    }
+
+    @Test
+    fun eachShortcutSendsItsOwnAction() {
+        val intents = mutableListOf<HomeIntent>()
+        show(filled) { intents += it }
+        compose.onNodeWithText("QR của tôi").performClick()
+        compose.onNodeWithText("Khoản chờ").performClick()
+        compose.onNodeWithText("Danh mục").performClick()
+        assertEquals(listOf(HomeIntent.OpenMyQr, HomeIntent.OpenPending, HomeIntent.OpenCategories), intents)
+    }
+
+    @Test
+    fun tappingTheBalanceLabelPicksAMonthAndKeepsTodayOutOfIt() {
+        val now = ledgerCalendar().toHomeMonth()
+        val intents = mutableListOf<HomeIntent>()
+        show(filled) { intents += it }
+        compose.onNodeWithText("Còn lại tháng ${now.month} · theo sổ Khôn").performClick()
+        compose.onNodeWithText("Chọn tháng").assertIsDisplayed()
+        // Không cho sang năm sau: chưa có tháng tương lai để chọn.
+        compose.onNodeWithContentDescription("Năm sau").assertIsNotEnabled()
+        val target = if (now.month > 1) HomeMonth(now.year, 1) else {
+            compose.onNodeWithContentDescription("Năm trước").performClick()
+            HomeMonth(now.year - 1, 12)
+        }
+        compose.onNodeWithText("Tháng ${target.month}").performClick()
+        assertEquals(listOf<HomeIntent>(HomeIntent.SelectMonth(target)), intents)
+    }
+
+    @Test
+    fun choosingTheCurrentMonthGoesBackToFollowingToday() {
+        val now = ledgerCalendar().toHomeMonth()
+        val intents = mutableListOf<HomeIntent>()
+        show(filled.copy(period = HomeMonth(now.year - 1, 11))) { intents += it }
+        compose.onNodeWithText("Còn lại tháng 11/${now.year - 1} · theo sổ Khôn").performClick()
+        compose.onNodeWithText("Về tháng này").performClick()
+        assertEquals(listOf<HomeIntent>(HomeIntent.SelectMonth(null)), intents)
+    }
+
+    @Test
+    fun viewingAnotherYearLabelsTheYearOnBothMonthlyFigures() {
+        val now = ledgerCalendar().toHomeMonth()
+        show(filled.copy(period = HomeMonth(now.year - 1, 11)))
+        compose.onNodeWithText("Còn lại tháng 11/${now.year - 1} · theo sổ Khôn").assertIsDisplayed()
+        compose.onNodeWithText("Đã chi tháng 11/${now.year - 1}").assertIsDisplayed()
+        // "Hôm nay" luôn giữ nguyên nhãn vì theo ngày thực.
+        compose.onNodeWithText("Hôm nay").assertIsDisplayed()
+    }
+
+    @Test
+    fun reopeningThePickerStartsAgainAtTheDisplayedPeriodsYear() {
+        val now = ledgerCalendar().toHomeMonth()
+        show(filled)
+        val label = "Còn lại tháng ${now.month} · theo sổ Khôn"
+        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithContentDescription("Năm trước").performClick()
+        compose.onNodeWithText("${now.year - 1}").assertIsDisplayed()
+        // Đóng mà chưa chọn tháng nào.
+        compose.onNodeWithContentDescription("Đóng").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Chọn tháng").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithText("${now.year}").assertIsDisplayed()
+        compose.onAllNodesWithText("${now.year - 1}").assertCountEquals(0)
     }
 }

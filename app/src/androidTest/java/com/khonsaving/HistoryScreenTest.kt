@@ -128,6 +128,18 @@ class HistoryScreenTest {
         waitFor("Không tìm thấy khoản nào")
     }
 
+    @Test
+    fun tappingARecentRowOnHomeOpensThatTransactionsDetail() {
+        // Đi vòng qua Lịch sử rồi về Trang chủ để Trang chủ đọc lại sổ sau khi khoản mẫu được ghi.
+        compose.onNodeWithContentDescription("Lịch sử").performClick()
+        waitFor("Lịch sử")
+        compose.onNodeWithContentDescription("Trang chủ").performClick()
+        waitFor("−57.312đ")
+        tap("−57.312đ")
+        waitFor(note)
+        waitFor("Sửa khoản")
+    }
+
     private fun search(query: String) =
         compose.onNodeWithContentDescription("Tìm ghi chú, số tiền").performTextReplacement(query)
 

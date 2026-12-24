@@ -36,14 +36,13 @@ import com.khonsaving.domain.ledger.model.EntryKind
 /** [amount] là chuỗi đã định dạng đầy đủ (có "đ" khi hiện số, chỉ dấu chấm khi ẩn). */
 @Composable
 internal fun HomeSubtotal(
-    @StringRes label: Int,
+    label: String,
     amount: String,
     modifier: Modifier,
-    month: Int? = null,
     loading: Boolean = false,
 ) {
     Column(modifier) {
-        KhonText(if (month == null) stringResource(label) else stringResource(label, month), tone = KhonTextTone.OnHero, style = KhonType.Caption)
+        KhonText(label, tone = KhonTextTone.OnHero, style = KhonType.Caption)
         if (loading) {
             KhonSkeleton(Modifier.padding(top = 4.dp).width(72.dp), height = 14.dp)
         } else {

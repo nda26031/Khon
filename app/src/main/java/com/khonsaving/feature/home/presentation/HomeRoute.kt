@@ -16,14 +16,20 @@ import kotlinx.coroutines.launch
 internal fun HomeRoute(
     openEntry: (EntryKind) -> Unit,
     openHistory: () -> Unit,
-    futureShortcut: () -> Unit,
+    openRecord: (String) -> Unit,
+    openMyQr: () -> Unit,
+    openPending: () -> Unit,
+    openCategories: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOpenEntry by rememberUpdatedState(openEntry)
     val currentOpenHistory by rememberUpdatedState(openHistory)
-    val currentFutureShortcut by rememberUpdatedState(futureShortcut)
+    val currentOpenRecord by rememberUpdatedState(openRecord)
+    val currentOpenMyQr by rememberUpdatedState(openMyQr)
+    val currentOpenPending by rememberUpdatedState(openPending)
+    val currentOpenCategories by rememberUpdatedState(openCategories)
 
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -32,7 +38,10 @@ internal fun HomeRoute(
                 when (effect) {
                     is HomeEffect.OpenEntry -> currentOpenEntry(effect.kind)
                     HomeEffect.OpenHistory -> currentOpenHistory()
-                    HomeEffect.OpenShortcut -> currentFutureShortcut()
+                    is HomeEffect.OpenRecord -> currentOpenRecord(effect.id)
+                    HomeEffect.OpenMyQr -> currentOpenMyQr()
+                    HomeEffect.OpenPending -> currentOpenPending()
+                    HomeEffect.OpenCategories -> currentOpenCategories()
                 }
             }
         }
