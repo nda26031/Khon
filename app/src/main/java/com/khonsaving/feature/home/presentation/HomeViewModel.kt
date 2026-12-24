@@ -26,8 +26,8 @@ internal class HomeViewModel @Inject constructor(
             val today = ledgerCalendar()
             val dateMillis = today.timeInMillis
             observeLedgerOverview(today)
-                .map { HomeState(dateMillis, it) }
-                .catch { emit(HomeState(dateMillis, failed = true)) }
+                .map { HomeState(dateMillis, it, loading = false) }
+                .catch { emit(HomeState(dateMillis, failed = true, loading = false)) }
         }.collect { next -> setState { next } }
     }
 

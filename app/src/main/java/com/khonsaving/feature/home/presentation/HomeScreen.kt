@@ -23,10 +23,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.CategoryIcon
 import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonSkeletonListRow
+import com.khonsaving.core.ui.component.KhonSkeleton
 import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonIcon
@@ -39,6 +43,7 @@ import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ledgerCalendar
+import com.khonsaving.feature.home.presentation.component.HomeEmptyCard
 import com.khonsaving.feature.home.presentation.component.HomeEntryButton
 import com.khonsaving.feature.home.presentation.component.HomeHeader
 import com.khonsaving.feature.home.presentation.component.HomeShortcut
@@ -51,23 +56,31 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
     val overview = state.overview
     val colors = LocalKhonColors.current
     val month = calendar.get(Calendar.MONTH) + 1
+    val loadingText = stringResource(R.string.loading_content)
     var hidden by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         HomeHeader(state.dateMillis)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .background(Brush.horizontalGradient(listOf(colors.hero, colors.heroEnd)))
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             KhonText(stringResource(R.string.home_balance, month), tone = KhonTextTone.OnHero, style = KhonType.LabelS)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                KhonText(
-                    if (hidden) "••••••" else stringResource(R.string.entry_money_display, formatVnd(overview.balance)),
-                    Modifier.weight(1f), tone = KhonTextTone.OnHero, style = KhonType.DisplayL,
-                )
+                if (state.loading) {
+                    KhonSkeleton(
+                        Modifier.weight(1f).padding(vertical = 8.dp).semantics { contentDescription = loadingText },
+                        height = 34.dp,
+                    )
+                } else {
+                    KhonText(
+                        stringResource(R.string.entry_money_display, if (hidden) "••••••" else formatVnd(overview.balance)),
+                        Modifier.weight(1f), tone = KhonTextTone.OnHero, style = KhonType.DisplayL,
+                    )
+                }
                 IconButton(onClick = { hidden = !hidden }) {
                     KhonIcon(
                         if (hidden) KhonGlyph.EyeOff else KhonGlyph.Eye,
@@ -78,8 +91,8 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.4f))
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                HomeSubtotal(R.string.home_today, if (hidden) "••••" else formatVnd(overview.todaySpent), Modifier.weight(1f))
-                HomeSubtotal(R.string.home_monthly_spent, if (hidden) "••••" else formatVnd(overview.monthSpent), Modifier.weight(1f), month)
+                HomeSubtotal(R.string.home_today, if (hidden) "••••" else stringResource(R.string.home_currency, formatVnd(overview.todaySpent)), Modifier.weight(1f))
+                HomeSubtotal(R.string.home_monthly_spent, if (hidden) "••••" else stringResource(R.string.home_currency, formatVnd(overview.monthSpent)), Modifier.weight(1f), month)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -88,23 +101,24 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HomeShortcut(R.string.home_my_qr, KhonGlyph.Qr, Modifier.weight(1f)) { onIntent(HomeIntent.OpenShortcut) }
-            HomeShortcut(R.string.home_pending, KhonGlyph.Clock, Modifier.weight(1f)) { onIntent(HomeIntent.OpenShortcut) }
+            HomeShortcut(R.string.home_pending, KhonGlyph.Clock, Modifier.weight(1f), badge = state.pendingCount) { onIntent(HomeIntent.OpenShortcut) }
             HomeShortcut(R.string.entry_category, KhonGlyph.Grid, Modifier.weight(1f)) { onIntent(HomeIntent.OpenShortcut) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             KhonText(stringResource(R.string.home_recent), Modifier.weight(1f), style = KhonType.TitleS, tone = KhonTextTone.Primary)
-            KhonTextAction(stringResource(R.string.home_view_all), onClick = { onIntent(HomeIntent.OpenHistory) })
+            if (overview.recent.isNotEmpty()) {
+                KhonTextAction(stringResource(R.string.home_view_all), onClick = { onIntent(HomeIntent.OpenHistory) })
+            }
         }
-        Surface(color = colors.surface, shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        if (state.loading) {
+            repeat(3) { KhonSkeletonListRow(loadingText) }
+        } else if (!state.failed && overview.recent.isEmpty()) {
+            HomeEmptyCard()
+        } else Surface(color = colors.surface, shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
                 if (state.failed) {
                     KhonInlineError(stringResource(R.string.entry_error_storage))
                     KhonTextAction(stringResource(R.string.entry_retry), onClick = { onIntent(HomeIntent.Retry) })
-                } else if (overview.recent.isEmpty()) {
-                    KhonText(
-                        stringResource(R.string.home_recent_empty), Modifier.padding(vertical = 16.dp),
-                        style = KhonType.BodyM, tone = KhonTextTone.Secondary,
-                    )
                 } else {
                     overview.recent.forEach { record ->
                         val transaction = record.transaction
@@ -113,6 +127,7 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
                             title = record.categoryName,
                             subtitle = dateAndTime(transaction.transactionDate, transaction.minuteOfDay),
                             value = if (hidden) "••••" else stringResource(R.string.entry_signed_money, sign, formatVnd(transaction.amountVnd)),
+                            // Khi ẩn số vẫn giữ màu thu/chi để không mất tín hiệu loại khoản (khớp Figma 05).
                             valueColor = if (sign == "+") colors.income else colors.text,
                             icon = { CategoryIcon(record.categoryIcon, record.categoryColor, 36.dp) },
                         )

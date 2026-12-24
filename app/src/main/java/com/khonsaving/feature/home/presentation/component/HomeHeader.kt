@@ -31,6 +31,8 @@ internal fun HomeHeader(dateMillis: Long) {
         SimpleDateFormat("EEEE, dd/MM/yyyy", Locale.forLanguageTag("vi-VN")).apply {
             timeZone = calendar.timeZone
         }.format(calendar.time)
+            // Figma viết hoa từng chữ của thứ: "Thứ Năm", "Chủ Nhật".
+            .split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.titlecase() } }
     }
     val colors = LocalKhonColors.current
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

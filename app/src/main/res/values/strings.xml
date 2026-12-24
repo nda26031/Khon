@@ -71,7 +71,11 @@
     <string name="home_hide_amounts">Ẩn các số tiền trên Trang chủ</string>
     <string name="home_show_amounts">Hiện các số tiền trên Trang chủ</string>
     <string name="home_recent">Gần đây</string>
-    <string name="home_recent_empty">Chưa có khoản thu hoặc chi.</string>
+    <string name="home_empty_title">Sổ còn trống</string>
+    <string name="home_empty_hint">Ghi khoản đầu tiên bằng nút Chi, hoặc quét một mã QR.</string>
+    <plurals name="home_pending_badge">
+        <item quantity="other">%1$d khoản đang chờ</item>
+    </plurals>
     <string name="home_view_all">Xem tất cả</string>
     <string name="home_my_qr">QR của tôi</string>
     <string name="home_pending">Khoản chờ</string>
