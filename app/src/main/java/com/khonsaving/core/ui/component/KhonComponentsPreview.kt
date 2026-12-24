@@ -148,3 +148,26 @@ private fun TextPreview() = KhonTheme {
         KhonTextAction("Xong", {}, enabled = false)
     }
 }
+
+
+@Preview(name = "Phản hồi · Sáng", widthDp = 390, showBackground = true)
+@Preview(name = "Phản hồi · Tối", widthDp = 390, showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "Phản hồi · Màn hẹp, chữ lớn", widthDp = 320, showBackground = true, fontScale = 1.5f)
+@Composable
+private fun FeedbackPreview() = KhonTheme {
+    var query by remember { mutableStateOf("") }
+    PreviewColumn {
+        KhonToastTone.entries.forEach { KhonToastContent("Đã lưu khoản chi vào sổ.", it) }
+        KhonSearch(query, { query = it }, "Tìm ghi chú, số tiền", "Tìm kiếm", "Xoá tìm kiếm")
+        KhonSearch("Cà phê", {}, "Tìm ghi chú, số tiền", "Tìm kiếm", "Xoá tìm kiếm")
+        KhonSkeletonListRow("Đang tải")
+        KhonSkeleton(Modifier.fillMaxWidth(), height = 24.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            KhonLoadingProgress()
+            KhonLoadingProgress(progress = 0.6f)
+        }
+        KhonLoadingBar()
+        KhonLoadingBar(progress = 0.6f)
+        KhonLoadingDialogContent("Đang xử lý, vui lòng chờ…", progress = 0.6f)
+    }
+}
