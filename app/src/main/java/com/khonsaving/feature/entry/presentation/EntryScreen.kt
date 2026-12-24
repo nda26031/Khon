@@ -40,7 +40,7 @@ import com.khonsaving.core.ui.component.KhonListRow
 import com.khonsaving.core.ui.component.CategoryIcon
 import com.khonsaving.feature.entry.presentation.component.EntryCategorySheet
 import com.khonsaving.feature.entry.presentation.component.EntryDetailsDialog
-import com.khonsaving.feature.entry.presentation.component.EntryKeypad
+import com.khonsaving.core.ui.component.KhonKeypad
 import com.khonsaving.feature.entry.presentation.component.EntryKindSelector
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.repository.PostResult
@@ -126,15 +126,16 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
                     )
                 }
             }
-            EntryKeypad(
-                enabled = !state.busy,
-                digit = { onIntent(EntryIntent.EnterDigits(it)) },
-                backspace = { onIntent(EntryIntent.Backspace) },
-            )
             if (state.error == EntryError.Fields) EntryErrorText(EntryError.Fields)
             if (state.error == EntryError.Changed) EntryErrorText(EntryError.Changed)
         }
         if (state.error == EntryError.Storage) EntryStorageError { onIntent(EntryIntent.Retry) }
+        KhonKeypad(
+            onDigit = { onIntent(EntryIntent.EnterDigits(it)) },
+            onBackspace = { onIntent(EntryIntent.Backspace) },
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            enabled = !state.busy,
+        )
         KhonButton(
             label = stringResource(
                 if (state.busy) R.string.entry_processing
