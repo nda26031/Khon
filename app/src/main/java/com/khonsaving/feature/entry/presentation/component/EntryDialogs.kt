@@ -15,7 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.CategoryIcon
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.core.ui.component.KhonListRow
@@ -79,7 +81,7 @@ internal fun EntryCategorySheet(
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(stringResource(title), color = colors.text, style = KhonType.TitleM)
+            KhonText(stringResource(title), tone = KhonTextTone.Primary, style = KhonType.TitleM)
             cells.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { category ->
@@ -96,9 +98,9 @@ internal fun EntryCategorySheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 CategoryIcon(category?.iconKey, category?.colorKey, 56.dp, category?.id == state.entry.categoryId)
-                                Text(
+                                KhonText(
                                     category?.name ?: stringResource(R.string.entry_category_new),
-                                    style = KhonType.Caption, color = colors.text, textAlign = TextAlign.Center,
+                                    style = KhonType.Caption, tone = KhonTextTone.Primary, textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -107,7 +109,7 @@ internal fun EntryCategorySheet(
                 }
             }
             if (categories.isEmpty() && query.isNotBlank()) {
-                Text(stringResource(R.string.entry_category_empty), color = colors.secondaryText, style = KhonType.BodyM)
+                KhonText(stringResource(R.string.entry_category_empty), tone = KhonTextTone.Secondary, style = KhonType.BodyM)
             }
             KhonTextField(
                 query, { query = it }, stringResource(R.string.entry_category_search),
@@ -119,7 +121,7 @@ internal fun EntryCategorySheet(
     if (adding) {
         AlertDialog(
             onDismissRequest = { if (!state.busy) adding = false },
-            title = { Text(stringResource(R.string.entry_category_new)) },
+            title = { KhonText(stringResource(R.string.entry_category_new), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
             text = {
                 Column {
                     KhonTextField(
@@ -134,9 +136,9 @@ internal fun EntryCategorySheet(
                 TextButton(
                     onClick = { add(name) },
                     enabled = !state.busy && name.trim().length in 1..MAX_CATEGORY_LENGTH,
-                ) { Text(stringResource(R.string.entry_apply)) }
+                ) { KhonText(stringResource(R.string.entry_apply), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) }
             },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.entry_cancel)) } },
+            dismissButton = { TextButton(onClick = { adding = false }) { KhonText(stringResource(R.string.entry_cancel), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) } },
             containerColor = colors.surface,
         )
     }
@@ -151,7 +153,7 @@ internal fun EntryDetailsDialog(
     val tooLong = details.note.length > MAX_NOTE_LENGTH
     AlertDialog(
         onDismissRequest = { onIntent(EntryIntent.DismissDetails) },
-        title = { Text(stringResource(R.string.entry_details)) },
+        title = { KhonText(stringResource(R.string.entry_details), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 KhonListRow(
@@ -174,10 +176,10 @@ internal fun EntryDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = { onIntent(EntryIntent.ApplyDetails) }, enabled = !tooLong) {
-                Text(stringResource(R.string.entry_apply))
+                KhonText(stringResource(R.string.entry_apply), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
             }
         },
-        dismissButton = { TextButton(onClick = { onIntent(EntryIntent.DismissDetails) }) { Text(stringResource(R.string.entry_cancel)) } },
+        dismissButton = { TextButton(onClick = { onIntent(EntryIntent.DismissDetails) }) { KhonText(stringResource(R.string.entry_cancel), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) } },
         containerColor = colors.surface,
     )
 }

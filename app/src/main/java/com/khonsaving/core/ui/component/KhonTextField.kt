@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +49,7 @@ internal fun KhonTextField(
     }
     val stroke = if (focused && errorMessage == null) 2.dp else 1.dp
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = colors.secondaryText, style = KhonType.LabelS)
+        KhonText(label, tone = KhonTextTone.Secondary, style = KhonType.LabelS)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -78,14 +77,14 @@ internal fun KhonTextField(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty() && placeholder != null) {
-                        Text(placeholder, color = colors.secondaryText, style = KhonType.BodyL, maxLines = 1)
+                        KhonText(placeholder, tone = KhonTextTone.Secondary, style = KhonType.BodyL, maxLines = 1)
                     }
                     innerTextField()
                 }
             },
         )
         if (errorMessage != null) {
-            Text(errorMessage, color = colors.danger, style = KhonType.Caption)
+            KhonText(errorMessage, tone = KhonTextTone.Danger, style = KhonType.Caption)
         }
     }
 }

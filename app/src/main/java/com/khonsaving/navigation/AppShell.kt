@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +27,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.khonsaving.R
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
 import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
 import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryContent
@@ -146,7 +148,7 @@ internal fun AppShell() {
                 Box(Modifier.fillMaxSize()) {
                     DestinationPlaceholder(R.string.destination_scan)
                     TextButton(onClick = { controller.popBackStack() }) {
-                        Text(stringResource(R.string.navigation_back))
+                        KhonText(stringResource(R.string.navigation_back), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                     }
                 }
             }
@@ -157,10 +159,10 @@ internal fun AppShell() {
 @Composable
 private fun DestinationPlaceholder(@StringRes title: Int) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
+        KhonText(
             text = stringResource(title),
             style = KhonType.TitleL,
-            color = LocalKhonColors.current.text,
+            tone = KhonTextTone.Primary,
         )
     }
 }

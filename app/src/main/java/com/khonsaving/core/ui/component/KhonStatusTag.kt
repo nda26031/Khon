@@ -3,7 +3,6 @@ package com.khonsaving.core.ui.component
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,10 +26,11 @@ internal fun KhonStatusTag(
         KhonStatusTone.Neutral -> colors.page to colors.secondaryText
     }
     Surface(modifier = modifier, shape = CircleShape, color = container, contentColor = content) {
-        Text(
+        KhonText(
             label,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = KhonSpacing.ExtraSmall),
             style = KhonType.LabelS,
+            tone = KhonTextTone.Inherit,
         )
     }
 }

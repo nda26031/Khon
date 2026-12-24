@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +22,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonGlyph
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.core.ui.theme.KhonType
@@ -42,7 +43,7 @@ internal fun EntryKindSelector(kind: EntryKind, enabled: Boolean, choose: (Entry
                     .selectable(selected, enabled = enabled, role = Role.Tab, onClick = { choose(option) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                KhonText(
                     stringResource(if (option == EntryKind.INCOME) R.string.entry_income else R.string.entry_expense),
                     color = if (selected) colors.onPrimary else colors.primary,
                     style = KhonType.LabelL,
@@ -71,7 +72,7 @@ internal fun EntryKeypad(enabled: Boolean, digit: (String) -> Unit, backspace: (
                             if (key == null) {
                                 KhonIcon(KhonGlyph.Backspace, stringResource(R.string.entry_backspace), tint = colors.text, size = 22.dp)
                             } else {
-                                Text(key, color = colors.text, style = KhonType.TitleM)
+                                KhonText(key, tone = KhonTextTone.Primary, style = KhonType.TitleM)
                             }
                         }
                     }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -53,7 +52,7 @@ internal fun KhonButton(
                 .padding(PaddingValues(horizontal = KhonSpacing.ExtraLarge, vertical = 8.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, style = KhonType.LabelL, textAlign = TextAlign.Center)
+            KhonText(label, style = KhonType.LabelL, textAlign = TextAlign.Center, tone = KhonTextTone.Inherit)
         }
     }
 }

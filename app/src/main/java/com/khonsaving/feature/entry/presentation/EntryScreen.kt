@@ -17,7 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonButton
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonButtonStyle
 import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonHeader
@@ -90,12 +92,12 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
                 Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (!showCategories) Text(
+                if (!showCategories) KhonText(
                     stringResource(if (income) R.string.entry_income_amount else R.string.entry_expense_amount),
-                    color = colors.secondaryText,
+                    tone = KhonTextTone.Secondary,
                     style = KhonType.LabelS,
                 )
-                Text(
+                KhonText(
                     stringResource(R.string.entry_money_display, formatVnd(entry.amountVnd)),
                     color = if (amountError == null) colors.text else colors.danger,
                     style = if (entry.amountVnd >= 100_000_000L) KhonType.DisplayL else KhonType.DisplayXL,
@@ -146,21 +148,21 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
     state.draftOffer?.let {
         AlertDialog(
             onDismissRequest = { onIntent(EntryIntent.DismissDraftOffer) },
-            title = { Text(stringResource(R.string.entry_resume_title)) },
+            title = { KhonText(stringResource(R.string.entry_resume_title), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
             text = {
                 Column {
-                    Text(stringResource(R.string.entry_resume_description))
+                    KhonText(stringResource(R.string.entry_resume_description), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                     if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { onIntent(EntryIntent.ChooseDraft(resume = true)) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_resume))
+                    KhonText(stringResource(R.string.entry_resume), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { onIntent(EntryIntent.ChooseDraft(resume = false)) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_start_new))
+                    KhonText(stringResource(R.string.entry_start_new), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                 }
             },
             containerColor = colors.surface,
@@ -180,26 +182,26 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
     if (state.showExit && !state.draftConflict) {
         AlertDialog(
             onDismissRequest = { onIntent(EntryIntent.DismissExit) },
-            title = { Text(stringResource(if (state.editing) R.string.history_discard_edit else R.string.entry_exit_title)) },
+            title = { KhonText(stringResource(if (state.editing) R.string.history_discard_edit else R.string.entry_exit_title), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
             text = {
                 Column {
-                    Text(stringResource(if (state.editing) R.string.history_discard_edit_description else R.string.entry_exit_description))
+                    KhonText(stringResource(if (state.editing) R.string.history_discard_edit_description else R.string.entry_exit_description), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                     if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
                 }
             },
             confirmButton = {
                 if (!state.editing) {
                     TextButton(onClick = { onIntent(EntryIntent.KeepDraft()) }, enabled = !state.busy) {
-                        Text(stringResource(R.string.entry_keep))
+                        KhonText(stringResource(R.string.entry_keep), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { onIntent(EntryIntent.DiscardDraft) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_discard))
+                    KhonText(stringResource(R.string.entry_discard), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                 }
                 TextButton(onClick = { onIntent(EntryIntent.DismissExit) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_continue))
+                    KhonText(stringResource(R.string.entry_continue), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                 }
             },
             containerColor = colors.surface,
@@ -208,21 +210,21 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
     if (state.draftConflict) {
         AlertDialog(
             onDismissRequest = { if (!state.busy) onIntent(EntryIntent.CancelReplacement) },
-            title = { Text(stringResource(R.string.entry_replace_draft)) },
+            title = { KhonText(stringResource(R.string.entry_replace_draft), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
             text = {
                 Column {
-                    Text(stringResource(R.string.entry_replace_draft_description))
+                    KhonText(stringResource(R.string.entry_replace_draft_description), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                     if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { onIntent(EntryIntent.KeepDraft(replace = true)) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_replace))
+                    KhonText(stringResource(R.string.entry_replace), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { onIntent(EntryIntent.CancelReplacement) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_cancel))
+                    KhonText(stringResource(R.string.entry_cancel), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
                 }
             },
             containerColor = colors.surface,
@@ -255,17 +257,17 @@ private fun SavedEntryScreen(
             Box(Modifier.size(96.dp).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
                 KhonIcon(KhonGlyph.Check, null, tint = colors.onAccent, size = 44.dp)
             }
-            Text(
+            KhonText(
                 stringResource(if (income) R.string.entry_saved_income else R.string.entry_saved_expense),
-                style = KhonType.TitleL, color = colors.text, textAlign = TextAlign.Center,
+                style = KhonType.TitleL, tone = KhonTextTone.Primary, textAlign = TextAlign.Center,
             )
-            Text(
+            KhonText(
                 "${saved.categoryName} · ${dateAndTime(saved.transactionDate, saved.minuteOfDay)}",
-                style = KhonType.BodyM, color = colors.secondaryText, textAlign = TextAlign.Center,
+                style = KhonType.BodyM, tone = KhonTextTone.Secondary, textAlign = TextAlign.Center,
             )
-            Text(
+            KhonText(
                 stringResource(R.string.entry_signed_money, if (income) "+" else "−", formatVnd(saved.amountVnd)),
-                style = KhonType.DisplayL, color = colors.text, textAlign = TextAlign.Center,
+                style = KhonType.DisplayL, tone = KhonTextTone.Primary, textAlign = TextAlign.Center,
             )
         }
         if (error == EntryError.Storage) EntryStorageError(retry)
@@ -279,7 +281,7 @@ private fun SavedEntryScreen(
 private fun EntryStorageError(retry: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { EntryErrorText(EntryError.Storage) }
-        TextButton(onClick = retry) { Text(stringResource(R.string.entry_retry)) }
+        TextButton(onClick = retry) { KhonText(stringResource(R.string.entry_retry), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) }
     }
 }
 

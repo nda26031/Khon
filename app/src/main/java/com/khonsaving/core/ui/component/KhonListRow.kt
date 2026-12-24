@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,16 +56,16 @@ internal fun KhonListRow(
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = colors.text, style = KhonType.BodyMStrong)
+            KhonText(title, tone = KhonTextTone.Primary, style = KhonType.BodyMStrong)
             if (subtitle != null) {
-                Text(
-                    subtitle, color = colors.secondaryText, style = KhonType.LabelS,
+                KhonText(
+                    subtitle, tone = KhonTextTone.Secondary, style = KhonType.LabelS,
                     maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         if (value != null) {
-            Text(
+            KhonText(
                 value,
                 modifier = Modifier.widthIn(max = 120.dp),
                 color = valueColor ?: colors.text,

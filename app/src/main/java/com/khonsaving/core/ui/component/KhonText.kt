@@ -20,7 +20,7 @@ import com.khonsaving.core.ui.theme.KhonSpacing
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 
-internal enum class KhonTextTone { Primary, Secondary, Brand, OnHero, Income, Danger, Warning }
+internal enum class KhonTextTone { Primary, Secondary, Brand, OnHero, Income, Danger, Warning, Inherit }
 
 @Composable
 internal fun KhonText(
@@ -31,9 +31,10 @@ internal fun KhonText(
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    color: Color = Color.Unspecified,
 ) {
     val colors = LocalKhonColors.current
-    val color = when (tone) {
+    val toneColor = when (tone) {
         KhonTextTone.Primary -> colors.text
         KhonTextTone.Secondary -> colors.secondaryText
         KhonTextTone.Brand -> colors.primary
@@ -41,12 +42,13 @@ internal fun KhonText(
         KhonTextTone.Income -> colors.income
         KhonTextTone.Danger -> colors.danger
         KhonTextTone.Warning -> colors.warning
+        KhonTextTone.Inherit -> Color.Unspecified
     }
     Text(
         text = text,
         modifier = modifier,
         style = style,
-        color = color,
+        color = if (color == Color.Unspecified) toneColor else color,
         textAlign = textAlign,
         maxLines = maxLines,
         overflow = overflow,

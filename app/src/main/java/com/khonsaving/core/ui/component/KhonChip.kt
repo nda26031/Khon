@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +40,7 @@ internal fun KhonChip(
                 modifier = Modifier.heightIn(min = 36.dp).padding(horizontal = KhonSpacing.Large),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = KhonType.LabelS)
+                KhonText(label, style = KhonType.LabelS, tone = KhonTextTone.Inherit)
             }
         }
     }

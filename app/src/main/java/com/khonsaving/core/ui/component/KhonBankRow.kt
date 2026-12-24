@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,14 +62,14 @@ internal fun KhonBankRow(
                 Modifier.size(44.dp).background(colors.soft, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(initials, color = colors.primary, style = KhonType.LabelS, maxLines = 1)
+                KhonText(initials, tone = KhonTextTone.Brand, style = KhonType.LabelS, maxLines = 1)
             }
             Column(Modifier.weight(1f)) {
-                Text(name, color = colors.text, style = KhonType.BodyL, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                KhonText(name, tone = KhonTextTone.Primary, style = KhonType.BodyL, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (openAppOnly) {
-                    Text(
+                    KhonText(
                         stringResource(R.string.design_system_bank_open_only),
-                        color = colors.secondaryText,
+                        tone = KhonTextTone.Secondary,
                         style = KhonType.LabelS,
                     )
                 }

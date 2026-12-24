@@ -8,15 +8,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonGlyph
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
@@ -25,8 +25,8 @@ import com.khonsaving.domain.ledger.model.EntryKind
 @Composable
 internal fun HomeSubtotal(@StringRes label: Int, amount: String, modifier: Modifier, month: Int? = null) {
     Column(modifier) {
-        Text(if (month == null) stringResource(label) else stringResource(label, month), color = Color.White, style = KhonType.Caption)
-        Text(stringResource(R.string.home_currency, amount), color = Color.White, style = KhonType.BodyMStrong)
+        KhonText(if (month == null) stringResource(label) else stringResource(label, month), tone = KhonTextTone.OnHero, style = KhonType.Caption)
+        KhonText(stringResource(R.string.home_currency, amount), tone = KhonTextTone.OnHero, style = KhonType.BodyMStrong)
     }
 }
 
@@ -50,7 +50,7 @@ internal fun HomeEntryButton(kind: EntryKind, modifier: Modifier, onClick: () ->
                 if (income) KhonGlyph.Down else KhonGlyph.Up, null,
                 tint = if (income) colors.primary else colors.onPrimary, size = 20.dp,
             )
-            Text(stringResource(if (income) R.string.entry_income else R.string.entry_expense), style = KhonType.LabelL)
+            KhonText(stringResource(if (income) R.string.entry_income else R.string.entry_expense), style = KhonType.LabelL, tone = KhonTextTone.Inherit)
         }
     }
 }
@@ -65,7 +65,7 @@ internal fun HomeShortcut(@StringRes label: Int, icon: KhonGlyph, modifier: Modi
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             KhonIcon(icon, null, tint = colors.primary, size = 22.dp)
-            Text(stringResource(label), color = colors.text, style = KhonType.Caption)
+            KhonText(stringResource(label), tone = KhonTextTone.Primary, style = KhonType.Caption)
         }
     }
 }

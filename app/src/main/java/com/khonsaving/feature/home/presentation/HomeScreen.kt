@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.CategoryIcon
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.core.ui.component.KhonInlineError
@@ -61,11 +62,11 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
                 .background(Brush.horizontalGradient(listOf(colors.hero, colors.heroEnd)))
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
-            Text(stringResource(R.string.home_balance, month), color = Color.White, style = KhonType.LabelS)
+            KhonText(stringResource(R.string.home_balance, month), tone = KhonTextTone.OnHero, style = KhonType.LabelS)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                KhonText(
                     if (hidden) "••••••" else stringResource(R.string.entry_money_display, formatVnd(overview.balance)),
-                    Modifier.weight(1f), color = Color.White, style = KhonType.DisplayL,
+                    Modifier.weight(1f), tone = KhonTextTone.OnHero, style = KhonType.DisplayL,
                 )
                 IconButton(onClick = { hidden = !hidden }) {
                     KhonIcon(
@@ -91,7 +92,7 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
             HomeShortcut(R.string.entry_category, KhonGlyph.Grid, Modifier.weight(1f)) { onIntent(HomeIntent.OpenShortcut) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.home_recent), Modifier.weight(1f), style = KhonType.TitleS, color = colors.text)
+            KhonText(stringResource(R.string.home_recent), Modifier.weight(1f), style = KhonType.TitleS, tone = KhonTextTone.Primary)
             KhonTextAction(stringResource(R.string.home_view_all), onClick = { onIntent(HomeIntent.OpenHistory) })
         }
         Surface(color = colors.surface, shape = RoundedCornerShape(22.dp)) {
@@ -100,9 +101,9 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
                     KhonInlineError(stringResource(R.string.entry_error_storage))
                     KhonTextAction(stringResource(R.string.entry_retry), onClick = { onIntent(HomeIntent.Retry) })
                 } else if (overview.recent.isEmpty()) {
-                    Text(
+                    KhonText(
                         stringResource(R.string.home_recent_empty), Modifier.padding(vertical = 16.dp),
-                        style = KhonType.BodyM, color = colors.secondaryText,
+                        style = KhonType.BodyM, tone = KhonTextTone.Secondary,
                     )
                 } else {
                     overview.recent.forEach { record ->
