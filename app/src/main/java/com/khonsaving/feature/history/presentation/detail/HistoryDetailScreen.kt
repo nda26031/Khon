@@ -5,13 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +27,10 @@ import com.khonsaving.core.ui.component.KhonHeaderIconAction
 import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.core.ui.component.KhonInlineError
 import com.khonsaving.core.ui.component.KhonListRow
+import com.khonsaving.core.ui.component.KhonSkeleton
+import com.khonsaving.core.ui.component.KhonSkeletonListRow
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.format.formatVnd
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
@@ -57,7 +60,13 @@ internal fun HistoryDetailScreen(state: HistoryDetailState, onIntent: (HistoryDe
             }
         }
         if (state.loading) {
-            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            val loadingLabel = stringResource(R.string.loading_content)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                KhonSkeleton(Modifier.fillMaxWidth().height(200.dp), cornerRadius = 20.dp)
+                KhonSkeletonListRow(loadingLabel)
+                KhonSkeletonListRow(loadingLabel)
+                KhonSkeletonListRow(loadingLabel)
+            }
         } else if (record != null && active) {
             val item = record.transaction
             val income = item.kind == EntryKind.INCOME
@@ -67,13 +76,13 @@ internal fun HistoryDetailScreen(state: HistoryDetailState, onIntent: (HistoryDe
                         Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
                     ) {
                         CategoryIcon(record.categoryIcon, record.categoryColor, 64.dp)
-                        Text(
+                        KhonText(
                             stringResource(R.string.entry_signed_money, if (income) "+" else "−", formatVnd(item.amountVnd)),
-                            style = KhonType.DisplayL, color = colors.text,
+                            style = KhonType.DisplayL,
                         )
-                        Text(
+                        KhonText(
                             stringResource(if (income) R.string.history_detail_income else R.string.history_detail_expense, record.categoryName),
-                            style = KhonType.BodyM, color = colors.secondaryText,
+                            style = KhonType.BodyM, tone = KhonTextTone.Secondary,
                         )
                     }
                 }
@@ -104,11 +113,11 @@ internal fun HistoryDetailScreen(state: HistoryDetailState, onIntent: (HistoryDe
                 Dialog(onDismissRequest = { onIntent(HistoryDetailIntent.CancelDelete) }) {
                     Surface(color = colors.surface, shape = RoundedCornerShape(24.dp)) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
+                            KhonText(
                                 stringResource(if (income) R.string.history_delete_income_prompt else R.string.history_delete_expense_prompt),
-                                color = colors.text, style = KhonType.TitleM,
+                                style = KhonType.TitleM,
                             )
-                            Text(stringResource(R.string.history_delete_confirmation), color = colors.secondaryText, style = KhonType.BodyM)
+                            KhonText(stringResource(R.string.history_delete_confirmation), tone = KhonTextTone.Secondary, style = KhonType.BodyM)
                             if (state.failed) KhonInlineError(stringResource(R.string.entry_error_storage))
                             KhonButton(
                                 stringResource(R.string.history_delete_amount, formatVnd(item.amountVnd)),
@@ -124,9 +133,9 @@ internal fun HistoryDetailScreen(state: HistoryDetailState, onIntent: (HistoryDe
             }
         } else if (!state.failed) {
             Spacer(Modifier.padding(top = 32.dp))
-            Text(
+            KhonText(
                 stringResource(if (state.deletionToken == null) R.string.history_missing_record else R.string.history_deleted),
-                Modifier.align(Alignment.CenterHorizontally), style = KhonType.BodyM, color = colors.secondaryText,
+                Modifier.align(Alignment.CenterHorizontally), style = KhonType.BodyM, tone = KhonTextTone.Secondary,
             )
         }
     }

@@ -28,6 +28,7 @@
     <string name="entry_save_expense">Lưu khoản chi</string>
     <string name="entry_saved_income">Đã lưu khoản thu</string>
     <string name="entry_saved_expense">Đã lưu khoản chi</string>
+    <string name="loading_content">Đang tải</string>
     <string name="entry_processing">Đang xử lý…</string>
     <string name="entry_today_at">Hôm nay %1$s</string>
     <string name="entry_date_at">%1$s %2$s</string>

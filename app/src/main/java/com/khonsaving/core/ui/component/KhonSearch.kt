@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +77,7 @@ internal fun KhonSearch(
                 KhonIcon(KhonGlyph.Search, contentDescription = null, tint = colors.secondaryText)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
-                        Text(placeholder, color = colors.secondaryText, style = KhonType.BodyL, maxLines = 1)
+                        KhonText(placeholder, tone = KhonTextTone.Secondary, style = KhonType.BodyL, maxLines = 1)
                     }
                     innerTextField()
                 }

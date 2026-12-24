@@ -1,27 +1,19 @@
 package com.khonsaving.feature.history.presentation.component
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
@@ -34,6 +26,7 @@ import com.khonsaving.core.ui.component.KhonChip
 import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.core.ui.component.KhonListRow
+import com.khonsaving.core.ui.component.KhonSearch
 import com.khonsaving.core.ui.format.formatVnd
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
@@ -46,35 +39,15 @@ import java.util.Locale
 
 @Composable
 internal fun HistorySearchField(query: String, change: (String) -> Unit) {
-    val colors = LocalKhonColors.current
     val hint = stringResource(R.string.history_search)
     val focus = LocalFocusManager.current
-    BasicTextField(
+    KhonSearch(
         value = query,
         onValueChange = change,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
-        singleLine = true,
-        textStyle = KhonType.BodyM.copy(color = colors.text),
-        cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        decorationBox = { input ->
-            Surface(
-                color = colors.surface, shape = RoundedCornerShape(14.dp),
-                shadowElevation = 3.dp,
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp),
-                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-                ) {
-                    KhonIcon(KhonGlyph.Search, null, tint = colors.secondaryText, size = 20.dp)
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) KhonText(hint, style = KhonType.BodyM, tone = KhonTextTone.Secondary)
-                        input()
-                    }
-                }
-            }
-        },
+        placeholder = hint,
+        label = hint,
+        clearDescription = stringResource(R.string.history_clear_search),
+        onSearch = { focus.clearFocus() },
     )
 }
 

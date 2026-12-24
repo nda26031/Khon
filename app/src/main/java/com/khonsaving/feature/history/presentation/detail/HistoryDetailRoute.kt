@@ -1,8 +1,6 @@
 package com.khonsaving.feature.history.presentation.detail
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,13 +12,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.khonsaving.R
+import com.khonsaving.core.ui.component.KhonToastResult
+import com.khonsaving.core.ui.component.KhonToastState
 import com.khonsaving.domain.ledger.model.EntryKind
 
 @Composable
 internal fun HistoryDetailRoute(
     close: () -> Unit,
     edit: (String, EntryKind) -> Unit,
-    messages: SnackbarHostState,
+    messages: KhonToastState,
     model: HistoryDetailViewModel = hiltViewModel(),
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -41,8 +41,8 @@ internal fun HistoryDetailRoute(
     }
     LaunchedEffect(state.deletionToken) {
         if (state.deletionToken != null) {
-            val result = messages.showSnackbar(deleted, actionLabel = undo, withDismissAction = true)
-            model.onIntent(if (result == SnackbarResult.ActionPerformed) HistoryDetailIntent.Undo else HistoryDetailIntent.FinishDelete)
+            val result = messages.show(deleted, actionLabel = undo)
+            model.onIntent(if (result == KhonToastResult.ActionPerformed) HistoryDetailIntent.Undo else HistoryDetailIntent.FinishDelete)
         }
     }
     BackHandler { model.onIntent(HistoryDetailIntent.Close) }

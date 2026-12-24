@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonButton
+import com.khonsaving.core.ui.component.KhonLoadingDialog
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonButtonStyle
@@ -144,6 +145,8 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             enabled = !state.busy && state.draftOffer == null && amountError == null && state.error != EntryError.Changed,
         )
     }
+
+    if (state.busy) KhonLoadingDialog(stringResource(R.string.entry_processing))
 
     state.draftOffer?.let {
         AlertDialog(

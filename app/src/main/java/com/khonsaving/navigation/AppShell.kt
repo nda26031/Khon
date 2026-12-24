@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +25,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonToastHost
+import com.khonsaving.core.ui.component.KhonToastTone
+import com.khonsaving.core.ui.component.rememberKhonToastState
 import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
 import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
@@ -62,7 +62,7 @@ internal enum class MainTab(
 @Composable
 internal fun AppShell() {
     val controller = rememberNavController()
-    val messages = remember { SnackbarHostState() }
+    val messages = rememberKhonToastState()
     val scope = rememberCoroutineScope()
     val undoneMessage = stringResource(R.string.entry_undone)
     val futureMessage = stringResource(R.string.home_shortcut_pending)
@@ -75,7 +75,7 @@ internal fun AppShell() {
     Scaffold(
         containerColor = LocalKhonColors.current.page,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(messages) },
+        snackbarHost = { KhonToastHost(messages) },
         bottomBar = {
             if (selectedTab != null) {
                 KhonBottomBar(
@@ -118,13 +118,13 @@ internal fun AppShell() {
                             restoreState = true
                         }
                     },
-                    futureShortcut = { scope.launch { messages.showSnackbar(futureMessage) } },
+                    futureShortcut = { scope.launch { messages.show(futureMessage, KhonToastTone.Info) } },
                 )
             }
             composable<EntryRoute> {
                 EntryContent(close = { undone ->
                     controller.popBackStack()
-                    if (undone) scope.launch { messages.showSnackbar(undoneMessage) }
+                    if (undone) scope.launch { messages.show(undoneMessage, KhonToastTone.Success) }
                 })
             }
             composable<ReportRoute> { DestinationPlaceholder(R.string.destination_report) }
