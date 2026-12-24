@@ -51,7 +51,7 @@ class HistoryScreenTest {
         history = HistoryRepositoryImpl(database)
         val manual = ManualEntryRepositoryImpl(database)
         manual.seedCategories()
-        // Clear only synthetic records left by interrupted F11 runs.
+        // Chỉ xoá các khoản mẫu còn sót lại từ những lần chạy F11 bị gián đoạn.
         val fixtureNotes = setOf(note, editedNote, "Mẫu cà phê F11", "Mẫu cà phê F11 đã sửa")
         history.records().first().filter { it.transaction.amountVnd == 57_312L && it.note in fixtureNotes }
             .forEach { history.delete(it.transaction.id) }

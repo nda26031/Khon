@@ -23,4 +23,8 @@ Chỉ mở skill chuyên biệt khi phần việc hiện tại cần hướng d�
 3. Thực hiện một luồng đủ nhỏ để review. Nếu quyết định còn mở làm đổi hành vi quan trọng, giữ phần đó chờ xác nhận và tiếp tục phần độc lập được phép.
 4. Chạy kiểm tra thường lệ theo `AGENTS.md`. Với thay đổi MVI, đối chiếu Intent → State/Effect và thử tái tạo màn cho các Effect điều hướng hoặc mở hệ thống. Mở skill kiểm chứng khi cần chẩn đoán chuyên sâu. Khi chỉ sửa tài liệu, kiểm tra liên kết và sự nhất quán với các quyết định đã chốt.
 
+## Chú thích trong mã
+
+Viết mọi chú thích giải thích bằng tiếng Việt: KDoc `/** */`, `//`, `/* */` và chú thích trong XML hoặc Gradle. Chỉ giải thích lý do, giới hạn hoặc quy ước không hiển nhiên; không chú thích lại điều mã đã nói rõ. Giữ nguyên tên kiểu, hàm, biến, tên test và thuật ngữ kỹ thuật bằng tiếng Anh. Khi sửa tệp có chú thích tiếng Anh cũ, dịch chú thích đó sang tiếng Việt cùng lúc. Không dịch nội dung tài liệu bên ngoài, chuỗi trích dẫn từ thư viện hoặc URL.
+
 Đọc [Git Flow](../../../docs/git-flow.md) khi công việc liên quan Git và đối chiếu với trạng thái nhánh thực tế. Quyền commit, push, merge và phát hành do yêu cầu của người dùng quyết định. Theo AGENTS của repo Android, tài liệu cấp dự án và Drive là nguồn tham chiếu trong công việc dev.

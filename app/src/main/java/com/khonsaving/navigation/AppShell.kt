@@ -33,6 +33,8 @@ import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
 import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
 import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryContent
 import com.khonsaving.feature.history.presentation.detail.HistoryDetailRoute as HistoryDetailContent
+import com.khonsaving.feature.report.presentation.ReportRoute as ReportContent
+import com.khonsaving.feature.report.presentation.calendar.ReportCalendarRoute as ReportCalendarContent
 import com.khonsaving.core.ui.theme.KhonSpacing
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
@@ -41,6 +43,7 @@ import kotlinx.coroutines.launch
 
 @Serializable private data object HomeRoute
 @Serializable private data object ReportRoute
+@Serializable private data object ReportCalendarDestination
 @Serializable private data object HistoryRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object ScanRoute
@@ -70,7 +73,7 @@ internal fun AppShell() {
     val currentDestination = entry?.destination
     val selectedTab = MainTab.entries.firstOrNull {
         currentDestination?.hasRoute(it.route::class) == true
-    }
+    } ?: MainTab.Report.takeIf { currentDestination?.hasRoute(ReportCalendarDestination::class) == true }
 
     Scaffold(
         containerColor = LocalKhonColors.current.page,
@@ -81,7 +84,7 @@ internal fun AppShell() {
                 KhonBottomBar(
                     selectedTab = selectedTab,
                     onSelectTab = { tab ->
-                        if (tab != selectedTab) {
+                        if (tab != selectedTab || currentDestination?.hasRoute(ReportCalendarDestination::class) == true) {
                             controller.navigate(tab.route) {
                                 popUpTo(controller.graph.findStartDestination().id) {
                                     saveState = true
@@ -127,7 +130,18 @@ internal fun AppShell() {
                     if (undone) scope.launch { messages.show(undoneMessage, KhonToastTone.Success) }
                 })
             }
-            composable<ReportRoute> { DestinationPlaceholder(R.string.destination_report) }
+            composable<ReportRoute> {
+                ReportContent(
+                    openCalendar = { controller.navigate(ReportCalendarDestination) { launchSingleTop = true } },
+                    openEntry = { kind -> controller.navigate(EntryRoute(kind.name)) { launchSingleTop = true } },
+                )
+            }
+            composable<ReportCalendarDestination> {
+                ReportCalendarContent(
+                    close = { controller.popBackStack() },
+                    openRecord = { id -> controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true } },
+                )
+            }
             composable<HistoryRoute> {
                 HistoryContent(openRecord = { id ->
                     controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true }

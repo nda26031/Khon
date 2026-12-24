@@ -103,6 +103,14 @@ internal interface LedgerDao {
     """)
     fun postedBetween(start: String, end: String): Flow<List<LedgerTransaction>>
 
+    @Query("""
+        SELECT t.*, c.name AS categoryName, c.iconKey AS categoryIcon, c.colorKey AS categoryColor
+        FROM transactions t JOIN categories c ON c.id = t.categoryId
+        WHERE t.deletedAt IS NULL AND t.transactionDate >= :start AND t.transactionDate < :end
+        ORDER BY t.transactionDate DESC, t.minuteOfDay DESC, t.createdAt DESC, t.id DESC
+    """)
+    fun recordsBetween(start: String, end: String): Flow<List<LedgerRecord>>
+
     @Query("SELECT * FROM drafts WHERE id = :id")
     suspend fun draft(id: String): LedgerDraft?
 

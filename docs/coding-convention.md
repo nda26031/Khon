@@ -56,7 +56,7 @@ Giữ chiều phụ thuộc `Presentation → Domain ← Data`. Đặt nghiệp 
 | Hằng và tài nguyên | `DEFAULT_PAGE_SIZE`, `entry_save_button` | UPPER_SNAKE_CASE cho hằng; snake_case cho tài nguyên Android. |
 | Test | `savingTwiceCreatesOneTransaction` | Tên mô tả hành vi và kết quả, ưu tiên các trường hợp có nguy cơ gây lỗi. |
 
-Dùng Kotlin style guide với bốn dấu cách. Ưu tiên `val`, kiểu bất biến cho state, `private`/ `internal` khi phù hợp và nullability có nghĩa. Xử lý đầu vào thay vì ép `!!`. Dùng trạng thái/lỗi có kiểu khi có nhiều kết quả nghiệp vụ. Bình luận giải thích lý do hoặc giới hạn. Dùng formatter của Android Studio trước khi bổ sung công cụ lint riêng vào project. [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html).
+Dùng Kotlin style guide với bốn dấu cách. Ưu tiên `val`, kiểu bất biến cho state, `private`/ `internal` khi phù hợp và nullability có nghĩa. Xử lý đầu vào thay vì ép `!!`. Dùng trạng thái/lỗi có kiểu khi có nhiều kết quả nghiệp vụ. Bình luận giải thích lý do hoặc giới hạn và viết bằng tiếng Việt (KDoc, `//`, XML, Gradle); tên kiểu, hàm, biến và test giữ tiếng Anh. Dùng formatter của Android Studio trước khi bổ sung công cụ lint riêng vào project. [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html).
 
 ## 3. Màn hình, lỗi và thao tác nền
 
