@@ -5,7 +5,7 @@ import com.khonsaving.domain.ledger.model.ManualEntry
 import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.repository.PostResult
 
-internal enum class EntryError { AmountRequired, AmountLimit, Fields, Category, Storage, CategoryName }
+internal enum class EntryError { AmountRequired, AmountLimit, Fields, Category, Storage, CategoryName, Changed }
 
 internal data class EntryDetails(
     val date: String,
@@ -25,6 +25,7 @@ internal data class EntryState(
     val showCategories: Boolean = false,
     val details: EntryDetails? = null,
     val showExit: Boolean = false,
+    val editing: Boolean = false,
 )
 
 internal sealed interface EntryIntent {

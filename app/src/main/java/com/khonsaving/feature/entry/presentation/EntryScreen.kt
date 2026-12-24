@@ -78,7 +78,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             KhonHeader(
-                label = stringResource(R.string.entry_title),
+                label = stringResource(if (state.editing) R.string.history_edit else R.string.entry_title),
                 leftIcon = KhonHeaderIconAction(KhonGlyph.Close, stringResource(R.string.entry_close)) {
                     onIntent(EntryIntent.Close)
                 },
@@ -129,15 +129,17 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
                 backspace = { onIntent(EntryIntent.Backspace) },
             )
             if (state.error == EntryError.Fields) EntryErrorText(EntryError.Fields)
+            if (state.error == EntryError.Changed) EntryErrorText(EntryError.Changed)
         }
         if (state.error == EntryError.Storage) EntryStorageError { onIntent(EntryIntent.Retry) }
         if (!showCategories) KhonButton(
             label = stringResource(
                 if (state.busy) R.string.entry_processing
+                else if (state.editing) R.string.history_save_edit
                 else if (income) R.string.entry_save_income else R.string.entry_save_expense,
             ),
             onClick = { onIntent(EntryIntent.Save) },
-            enabled = !state.busy && state.draftOffer == null && amountError == null,
+            enabled = !state.busy && state.draftOffer == null && amountError == null && state.error != EntryError.Changed,
         )
     }
 
@@ -178,16 +180,18 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
     if (state.showExit && !state.draftConflict) {
         AlertDialog(
             onDismissRequest = { onIntent(EntryIntent.DismissExit) },
-            title = { Text(stringResource(R.string.entry_exit_title)) },
+            title = { Text(stringResource(if (state.editing) R.string.history_discard_edit else R.string.entry_exit_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.entry_exit_description))
+                    Text(stringResource(if (state.editing) R.string.history_discard_edit_description else R.string.entry_exit_description))
                     if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onIntent(EntryIntent.KeepDraft()) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.entry_keep))
+                if (!state.editing) {
+                    TextButton(onClick = { onIntent(EntryIntent.KeepDraft()) }, enabled = !state.busy) {
+                        Text(stringResource(R.string.entry_keep))
+                    }
                 }
             },
             dismissButton = {
@@ -288,6 +292,7 @@ internal fun EntryErrorText(error: EntryError) {
         EntryError.Category -> R.string.entry_error_category
         EntryError.Storage -> R.string.entry_error_storage
         EntryError.CategoryName -> R.string.entry_error_category_name
+        EntryError.Changed -> R.string.history_edit_changed
     }
     KhonInlineError(stringResource(text))
 }

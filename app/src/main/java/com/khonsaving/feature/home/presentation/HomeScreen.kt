@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -40,11 +39,10 @@ import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.feature.home.presentation.component.HomeEntryButton
+import com.khonsaving.feature.home.presentation.component.HomeHeader
 import com.khonsaving.feature.home.presentation.component.HomeShortcut
 import com.khonsaving.feature.home.presentation.component.HomeSubtotal
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 
 @Composable
 internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
@@ -52,24 +50,12 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
     val overview = state.overview
     val colors = LocalKhonColors.current
     val month = calendar.get(Calendar.MONTH) + 1
-    val year = calendar.get(Calendar.YEAR)
-    val date = SimpleDateFormat("EEEE, dd/MM", Locale.forLanguageTag("vi-VN")).apply {
-        timeZone = calendar.timeZone
-    }.format(calendar.time)
     var hidden by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_brand), style = KhonType.TitleL, color = colors.primary)
-                Text(date, style = KhonType.Caption, color = colors.secondaryText)
-            }
-            Surface(color = colors.surface, shape = CircleShape, shadowElevation = 2.dp) {
-                Text(stringResource(R.string.home_month, month, year), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = KhonType.LabelS)
-            }
-        }
+        HomeHeader(state.dateMillis)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .background(Brush.horizontalGradient(listOf(colors.hero, colors.heroEnd)))

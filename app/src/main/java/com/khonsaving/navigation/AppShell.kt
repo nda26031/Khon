@@ -29,6 +29,8 @@ import androidx.navigation.compose.rememberNavController
 import com.khonsaving.R
 import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
 import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
+import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryContent
+import com.khonsaving.feature.history.presentation.detail.HistoryDetailRoute as HistoryDetailContent
 import com.khonsaving.core.ui.theme.KhonSpacing
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
@@ -41,6 +43,8 @@ import kotlinx.coroutines.launch
 @Serializable private data object SettingsRoute
 @Serializable private data object ScanRoute
 @Serializable private data class EntryRoute(val kind: String)
+@Serializable private data class HistoryDetailDestination(val id: String)
+@Serializable private data class EditEntryDestination(val editId: String, val kind: String)
 
 internal enum class MainTab(
     val route: Any,
@@ -122,7 +126,21 @@ internal fun AppShell() {
                 })
             }
             composable<ReportRoute> { DestinationPlaceholder(R.string.destination_report) }
-            composable<HistoryRoute> { DestinationPlaceholder(R.string.destination_history) }
+            composable<HistoryRoute> {
+                HistoryContent(openRecord = { id ->
+                    controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true }
+                })
+            }
+            composable<HistoryDetailDestination> {
+                HistoryDetailContent(
+                    close = { controller.popBackStack() },
+                    edit = { id, kind -> controller.navigate(EditEntryDestination(id, kind.name)) { launchSingleTop = true } },
+                    messages = messages,
+                )
+            }
+            composable<EditEntryDestination> {
+                EntryContent(close = { controller.popBackStack() })
+            }
             composable<SettingsRoute> { DestinationPlaceholder(R.string.destination_settings) }
             composable<ScanRoute> {
                 Box(Modifier.fillMaxSize()) {

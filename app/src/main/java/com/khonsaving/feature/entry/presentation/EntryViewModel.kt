@@ -11,6 +11,9 @@ import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.model.ledgerDate
 import com.khonsaving.domain.ledger.model.minuteOfDay
 import com.khonsaving.domain.ledger.repository.KeepDraftResult
+import com.khonsaving.domain.ledger.repository.EntryCategory
+import com.khonsaving.domain.ledger.repository.HistoryRepository
+import com.khonsaving.domain.ledger.repository.HistoryUpdate
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
 import com.khonsaving.domain.ledger.repository.PostResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,15 +22,19 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 internal class EntryViewModel @Inject constructor(
     private val ledger: ManualEntryRepository,
+    private val history: HistoryRepository,
     private val savedState: SavedStateHandle,
 ) : MviViewModel<EntryState, EntryIntent, EntryEffect>(restoreState(savedState)) {
     private var retryAction: (suspend () -> Unit)? = null
     private var categoryJob: Job? = null
+    private val editId: String? = savedState["editId"]
+    private var originalCategory: EntryCategory? = null
 
     init {
         initialize()
@@ -84,6 +91,10 @@ internal class EntryViewModel @Inject constructor(
     private fun initialize() {
         runStorage {
             ledger.seedCategories()
+            if (editId != null) {
+                initializeEdit(editId)
+                return@runStorage
+            }
             val entry = state.value.entry
             when (val posted = ledger.existingResult(entry.id)) {
                 is PostResult.Saved -> setState { copy(saved = posted) }
@@ -104,13 +115,37 @@ internal class EntryViewModel @Inject constructor(
         }
     }
 
+    private suspend fun initializeEdit(id: String) {
+        val record = history.record(id).first()
+        if (record == null) {
+            setState { copy(error = EntryError.Changed) }
+            return
+        }
+        val item = record.transaction
+        originalCategory = EntryCategory(
+            record.categoryId, item.kind, record.categoryName, record.categoryIcon, record.categoryColor,
+        )
+        if (savedState.get<Long>("entry.editVersion") == null) {
+            savedState["entry.editVersion"] = record.updatedAt
+            setState { copy(entry = ManualEntry(id, item.kind, item.amountVnd, record.categoryId, item.transactionDate, item.minuteOfDay, record.note)) }
+        } else {
+            setState { copy(dirty = savedState.get<Boolean>("entry.dirty") == true) }
+        }
+        remember()
+        observeCategories()
+    }
+
     private fun observeCategories() {
         categoryJob?.cancel()
         categoryJob = viewModelScope.launch {
             ledger.categories.catch {
                 setState { copy(error = EntryError.Storage) }
                 retryAction = { observeCategories() }
-            }.collect { items -> setState { copy(categories = items) } }
+            }.collect { items ->
+                val original = originalCategory
+                val categories = if (original != null && items.none { it.id == original.id }) items + original else items
+                setState { copy(categories = categories) }
+            }
         }
     }
 
@@ -156,11 +191,22 @@ internal class EntryViewModel @Inject constructor(
     }
 
     private fun save() {
+        if (state.value.editing && savedState.get<Long>("entry.editVersion") == null) return
         if (state.value.entry.amountVnd == 0L) {
             setState { copy(error = EntryError.AmountRequired) }
             return
         }
         runStorage {
+            val editVersion = savedState.get<Long>("entry.editVersion")
+            if (state.value.editing && editVersion != null) {
+                when (history.update(state.value.entry, editVersion)) {
+                    HistoryUpdate.Saved -> sendEffect(EntryEffect.Close)
+                    HistoryUpdate.InvalidCategory -> setState { copy(error = EntryError.Category) }
+                    HistoryUpdate.InvalidFields -> setState { copy(error = EntryError.Fields) }
+                    HistoryUpdate.Changed -> setState { copy(error = EntryError.Changed) }
+                }
+                return@runStorage
+            }
             when (val result = ledger.post(state.value.entry)) {
                 is PostResult.Saved -> setState { copy(saved = result) }
                 PostResult.InvalidCategory -> setState { copy(error = EntryError.Category) }
@@ -179,7 +225,7 @@ internal class EntryViewModel @Inject constructor(
     }
 
     private fun discardDraft() = runStorage {
-        ledger.discardDraft(state.value.entry.id)
+        if (!state.value.editing) ledger.discardDraft(state.value.entry.id)
         sendEffect(EntryEffect.Close)
     }
 
@@ -292,5 +338,6 @@ private fun restoreState(savedState: SavedStateHandle): EntryState {
         },
         showExit = savedState.get<Boolean>("entry.exitOpen") == true,
         draftConflict = savedState.get<Boolean>("entry.draftConflict") == true,
+        editing = savedState.get<String>("editId") != null,
     )
 }

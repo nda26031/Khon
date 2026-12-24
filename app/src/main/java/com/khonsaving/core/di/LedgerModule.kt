@@ -3,9 +3,11 @@ package com.khonsaving.core.di
 import android.content.Context
 import androidx.room.Room
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
+import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.domain.ledger.repository.LedgerRepository
+import com.khonsaving.domain.ledger.repository.HistoryRepository
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
 import com.khonsaving.domain.ledger.usecase.ObserveLedgerOverviewUseCase
 import dagger.Module
@@ -35,6 +37,10 @@ internal object LedgerModule {
     @Provides
     @Singleton
     fun manualEntryRepository(database: LedgerDatabase): ManualEntryRepository = ManualEntryRepositoryImpl(database)
+
+    @Provides
+    @Singleton
+    fun historyRepository(database: LedgerDatabase): HistoryRepository = HistoryRepositoryImpl(database)
 
     @Provides
     fun observeLedgerOverview(repository: LedgerRepository): ObserveLedgerOverviewUseCase =

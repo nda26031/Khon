@@ -47,6 +47,12 @@ Kết quả đã xác minh / việc còn mở:
 
 Ví dụ F04 · Ghi Thu/Chi. Dùng khung màn 06/07 và dữ liệu mẫu; UI gửi Lưu tới ViewModel; repository ghi đúng một khoản cho mỗi ID thao tác. Ca thử: ghi chi 50.000đ khi offline, chạm Lưu lặp, mở lại app. Khoản vẫn giữ và chỉ xuất hiện một lần. Chạy ca giá trị 0 và lỗi lưu để kiểm UI có phản hồi phù hợp. Ví dụ minh hoạ cách nghiệm thu, chưa phải kết quả triển khai.
 
+### F11 · Lịch sử và header Trang chủ
+
+- Lịch sử đọc các khoản đang có hiệu lực từ Room, nhóm theo ngày nghiệp vụ và giữ thứ tự từ mới đến cũ. Tìm ghi chú không phân biệt hoa thường và dấu. Truy vấn tiền như `50000` hoặc `50.000đ` khớp chính xác số VND sau chuẩn hoá. Lọc theo loại, khoảng ngày và danh mục. Tổng chi theo ngày được tính từ kết quả đang hiển thị.
+- Xem chi tiết bằng ID. Sửa giữ ID và nguồn ghi của khoản, kiểm tra phiên bản bản ghi để tránh ghi đè một thay đổi mới hơn. Xoá dùng dấu xoá mềm. Hoàn tác chỉ khôi phục đúng lượt xoá. Header Trang chủ dùng logo Khôn và ngày đầy đủ theo Figma mới. [Lịch sử](https://www.figma.com/design/r1urSxQxqKHZr0AttVcQ8p/Untitled?node-id=16-593) · [Trang chủ](https://www.figma.com/design/r1urSxQxqKHZr0AttVcQ8p/Untitled?node-id=15-617).
+- Trên nhánh `feature/f11-history`, Gradle build APK thành công, 8/8 unit test đạt và lint có 0 lỗi, 31 cảnh báo. Room schema v1 giữ nguyên SHA-256. Trên Samsung A23 Android 14, AndroidJUnitRunner đạt 13/13, gồm kiểm thử tìm theo ghi chú và tiền, lọc tháng, sửa, xoá và hoàn tác bằng khoản mẫu. Chạy lại riêng ca Lịch sử với kiểm tra logo và ngày đầy đủ ở header Trang chủ cũng đạt.
+
 ## 4. Nội dung còn mở trước mốc tương ứng
 
 1. Duyệt quy trình Git và vị trí repo trước khi khởi tạo theo [Git Flow](git-flow.md).

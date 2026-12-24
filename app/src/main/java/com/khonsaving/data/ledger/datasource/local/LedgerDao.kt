@@ -54,6 +54,50 @@ internal interface LedgerDao {
     fun recent(limit: Int): Flow<List<LedgerRecord>>
 
     @Query("""
+        SELECT t.*, c.name AS categoryName, c.iconKey AS categoryIcon, c.colorKey AS categoryColor
+        FROM transactions t JOIN categories c ON c.id = t.categoryId
+        WHERE t.deletedAt IS NULL
+        ORDER BY t.transactionDate DESC, t.minuteOfDay DESC, t.createdAt DESC, t.id DESC
+    """)
+    fun history(): Flow<List<LedgerRecord>>
+
+    @Query("""
+        SELECT * FROM categories c
+        WHERE c.hiddenAt IS NULL OR EXISTS (
+            SELECT 1 FROM transactions t WHERE t.categoryId = c.id AND t.deletedAt IS NULL
+        )
+        ORDER BY c.rowid
+    """)
+    fun historyCategories(): Flow<List<LedgerCategory>>
+
+    @Query("""
+        SELECT t.*, c.name AS categoryName, c.iconKey AS categoryIcon, c.colorKey AS categoryColor
+        FROM transactions t JOIN categories c ON c.id = t.categoryId
+        WHERE t.id = :id AND t.deletedAt IS NULL
+    """)
+    fun historyRecord(id: String): Flow<LedgerRecord?>
+
+    @Query("""
+        UPDATE transactions
+        SET kind = :kind, amountVnd = :amount, transactionDate = :date, minuteOfDay = :minute,
+            categoryId = :categoryId, note = :note, updatedAt = :updatedAt
+        WHERE id = :id AND deletedAt IS NULL AND updatedAt = :expectedUpdatedAt
+    """)
+    suspend fun updateHistoryRecord(
+        id: String, kind: String, amount: Long, date: String, minute: Int, categoryId: String,
+        note: String, updatedAt: Long, expectedUpdatedAt: Long,
+    ): Int
+
+    @Query("UPDATE transactions SET deletedAt = :token, updatedAt = :token WHERE id = :id AND deletedAt IS NULL")
+    suspend fun deleteHistoryRecord(id: String, token: Long): Int
+
+    @Query("""
+        UPDATE transactions SET deletedAt = NULL, updatedAt = :updatedAt
+        WHERE id = :id AND deletedAt = :token AND updatedAt = :token
+    """)
+    suspend fun restoreHistoryRecord(id: String, token: Long, updatedAt: Long): Int
+
+    @Query("""
         SELECT * FROM transactions
         WHERE deletedAt IS NULL AND transactionDate >= :start AND transactionDate < :end
     """)
