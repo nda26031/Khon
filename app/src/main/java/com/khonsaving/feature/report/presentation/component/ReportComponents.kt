@@ -246,7 +246,7 @@ private fun ReportCategoryRow(category: ReportCategory) {
 internal fun ReportMessage(
     title: String,
     description: String?,
-    action: String,
+    action: String?,
     onAction: () -> Unit,
     glyph: KhonGlyph = KhonGlyph.Chart,
 ) {
@@ -260,6 +260,6 @@ internal fun ReportMessage(
         if (description != null) {
             KhonText(description, style = KhonType.BodyM, tone = KhonTextTone.Secondary, textAlign = TextAlign.Center)
         }
-        KhonButton(action, onAction, Modifier.widthIn(min = 200.dp, max = 260.dp))
+        if (action != null) KhonButton(action, onAction, Modifier.widthIn(min = 200.dp, max = 260.dp))
     }
 }

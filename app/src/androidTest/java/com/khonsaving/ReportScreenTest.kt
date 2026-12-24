@@ -1,5 +1,6 @@
 package com.khonsaving
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -99,7 +100,8 @@ class ReportScreenTest {
         compose.onNodeWithText("Tháng").performClick()
         repeat(3) { compose.onNodeWithContentDescription("Kỳ sau").performClick() }
         compose.onNodeWithText("Kỳ này chưa có khoản nào").assertIsDisplayed()
-        compose.onNodeWithText("Ghi khoản").assertIsDisplayed()
+        // Kỳ chưa tới không mời ghi khoản.
+        compose.onAllNodesWithText("Ghi khoản").assertCountEquals(0)
         repeat(3) { compose.onNodeWithContentDescription("Kỳ trước").performClick() }
         compose.onNodeWithText("Chi theo danh mục").performScrollTo().assertIsDisplayed()
     }
