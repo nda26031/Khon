@@ -2,16 +2,15 @@ package com.khonsaving.data.ledger.repository
 
 import androidx.room.withTransaction
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
-import com.khonsaving.data.ledger.datasource.local.categoryNameKey
-import com.khonsaving.data.ledger.datasource.local.defaultCategories
-import com.khonsaving.data.ledger.datasource.local.entity.LedgerCategory
+import com.khonsaving.data.ledger.datasource.local.seedDefaultCategories
+import com.khonsaving.data.ledger.datasource.local.newCategory
+import com.khonsaving.data.ledger.datasource.local.validCategoryName
 import com.khonsaving.data.ledger.datasource.local.entity.LedgerDraft
 import com.khonsaving.data.ledger.datasource.local.entity.LedgerTransaction
 import com.khonsaving.data.ledger.mapper.toEntryCategory
 import com.khonsaving.data.ledger.mapper.toManualEntry
 import com.khonsaving.data.ledger.mapper.toPostResult
 import com.khonsaving.domain.ledger.model.EntryKind
-import com.khonsaving.domain.ledger.model.MAX_CATEGORY_LENGTH
 import com.khonsaving.domain.ledger.model.ManualEntry
 import com.khonsaving.domain.ledger.model.hasValidFields
 import com.khonsaving.domain.ledger.model.ledgerCalendar
@@ -20,7 +19,6 @@ import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.repository.KeepDraftResult
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
 import com.khonsaving.domain.ledger.repository.PostResult
-import java.util.UUID
 import kotlinx.coroutines.flow.map
 
 internal class ManualEntryRepositoryImpl(
@@ -33,9 +31,7 @@ internal class ManualEntryRepositoryImpl(
         items.map { it.toEntryCategory() }
     }
 
-    override suspend fun seedCategories() = database.withTransaction {
-        if (!dao.hasCategories()) dao.insertCategories(defaultCategories(clock()))
-    }
+    override suspend fun seedCategories() = database.seedDefaultCategories(clock())
 
     override suspend fun currentDraft(kind: EntryKind): String? = dao.manualDraft(kind.name)?.id
 
@@ -80,13 +76,8 @@ internal class ManualEntryRepositoryImpl(
     }
 
     override suspend fun addCategory(kind: EntryKind, input: String): EntryCategory? {
-        val name = input.trim()
-        if (name.isBlank() || name.length > MAX_CATEGORY_LENGTH) return null
-        val now = clock()
-        val category = LedgerCategory(
-            UUID.randomUUID().toString(), kind.name, name, categoryNameKey(name),
-            "grid", "other", createdAt = now, updatedAt = now,
-        )
+        val name = validCategoryName(input) ?: return null
+        val category = newCategory(kind, name, clock())
         return category.takeUnless { dao.insertCategory(it) == -1L }?.toEntryCategory()
     }
 

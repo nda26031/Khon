@@ -18,6 +18,13 @@ internal data class LedgerRecord(
     @ColumnInfo(name = "categoryColor") val categoryColor: String,
 )
 
+/** Danh mục kèm số khoản chưa xoá và cờ đã từng được dùng, cho màn quản lý danh mục. */
+internal data class LedgerCategoryUsage(
+    @Embedded val category: LedgerCategory,
+    @ColumnInfo(name = "transactionCount") val transactionCount: Int,
+    @ColumnInfo(name = "used") val used: Boolean,
+)
+
 @Dao
 internal interface LedgerDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -28,6 +35,33 @@ internal interface LedgerDao {
 
     @Query("SELECT * FROM categories WHERE hiddenAt IS NULL ORDER BY rowid")
     fun visibleCategories(): Flow<List<LedgerCategory>>
+
+    @Query("""
+        SELECT c.*,
+            (SELECT COUNT(*) FROM transactions t WHERE t.categoryId = c.id AND t.deletedAt IS NULL) AS transactionCount,
+            (EXISTS (SELECT 1 FROM transactions t WHERE t.categoryId = c.id)
+                OR EXISTS (SELECT 1 FROM drafts d WHERE d.categoryId = c.id)) AS used
+        FROM categories c
+        ORDER BY c.rowid
+    """)
+    fun managedCategories(): Flow<List<LedgerCategoryUsage>>
+
+    @Query("SELECT * FROM categories WHERE kind = :kind AND nameKey = :nameKey")
+    suspend fun categoryByName(kind: String, nameKey: String): LedgerCategory?
+
+    @Query("UPDATE categories SET name = :name, nameKey = :nameKey, updatedAt = :now WHERE id = :id")
+    suspend fun renameCategory(id: String, name: String, nameKey: String, now: Long): Int
+
+    @Query("UPDATE categories SET hiddenAt = :hiddenAt, updatedAt = :now WHERE id = :id")
+    suspend fun setCategoryHidden(id: String, hiddenAt: Long?, now: Long): Int
+
+    /** Chỉ xoá khi chưa từng có khoản hay bản nháp nào tham chiếu; điều kiện nằm trong câu lệnh để xoá nguyên tử. */
+    @Query("""
+        DELETE FROM categories WHERE id = :id
+        AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.categoryId = :id)
+        AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.categoryId = :id)
+    """)
+    suspend fun deleteUnusedCategory(id: String): Int
 
     @Query("SELECT EXISTS (SELECT 1 FROM categories)")
     suspend fun hasCategories(): Boolean
