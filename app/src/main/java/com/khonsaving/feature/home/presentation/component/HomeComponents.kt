@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -24,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonGlyph
+import com.khonsaving.core.ui.component.KhonSkeleton
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonIcon
@@ -33,10 +35,20 @@ import com.khonsaving.domain.ledger.model.EntryKind
 
 /** [amount] là chuỗi đã định dạng đầy đủ (có "đ" khi hiện số, chỉ dấu chấm khi ẩn). */
 @Composable
-internal fun HomeSubtotal(@StringRes label: Int, amount: String, modifier: Modifier, month: Int? = null) {
+internal fun HomeSubtotal(
+    @StringRes label: Int,
+    amount: String,
+    modifier: Modifier,
+    month: Int? = null,
+    loading: Boolean = false,
+) {
     Column(modifier) {
         KhonText(if (month == null) stringResource(label) else stringResource(label, month), tone = KhonTextTone.OnHero, style = KhonType.Caption)
-        KhonText(amount, tone = KhonTextTone.OnHero, style = KhonType.BodyMStrong)
+        if (loading) {
+            KhonSkeleton(Modifier.padding(top = 4.dp).width(72.dp), height = 14.dp)
+        } else {
+            KhonText(amount, tone = KhonTextTone.OnHero, style = KhonType.BodyMStrong)
+        }
     }
 }
 

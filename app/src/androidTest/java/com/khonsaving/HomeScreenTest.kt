@@ -54,6 +54,20 @@ class HomeScreenTest {
         show(HomeState(loading = true))
         compose.onAllNodesWithText("Sổ còn trống").assertCountEquals(0)
         compose.onAllNodesWithText("Xem tất cả").assertCountEquals(0)
+        // Đang tải thì không hiện số 0 nào, kể cả hai số nhỏ ở thẻ tổng quan.
+        compose.onAllNodesWithText("0 đ").assertCountEquals(0)
+        compose.onAllNodesWithText("0đ").assertCountEquals(0)
+    }
+
+    @Test
+    fun failedReadNeverShowsZeroAmountsAndOffersRetry() {
+        var intent: HomeIntent? = null
+        show(HomeState(failed = true, loading = false)) { intent = it }
+        compose.onAllNodesWithText("0 đ").assertCountEquals(0)
+        compose.onAllNodesWithText("0đ").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Chưa đọc được số liệu").assertIsDisplayed()
+        compose.onNodeWithText("Thử lại").performClick()
+        assertEquals(HomeIntent.Retry, intent)
     }
 
     @Test

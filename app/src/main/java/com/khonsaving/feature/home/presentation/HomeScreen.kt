@@ -48,6 +48,7 @@ import com.khonsaving.feature.home.presentation.component.HomeEntryButton
 import com.khonsaving.feature.home.presentation.component.HomeHeader
 import com.khonsaving.feature.home.presentation.component.HomeShortcut
 import com.khonsaving.feature.home.presentation.component.HomeSubtotal
+import java.math.BigInteger
 import java.util.Calendar
 
 @Composable
@@ -58,6 +59,15 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
     val month = calendar.get(Calendar.MONTH) + 1
     val loadingText = stringResource(R.string.loading_content)
     var hidden by rememberSaveable { mutableStateOf(false) }
+    val unavailable = stringResource(R.string.home_amount_unavailable)
+    val unavailableText = stringResource(R.string.home_amount_unavailable_description)
+    val subtotal: @Composable (BigInteger) -> String = { amount ->
+        when {
+            state.failed -> unavailable
+            hidden -> "••••"
+            else -> stringResource(R.string.home_currency, formatVnd(amount))
+        }
+    }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -76,9 +86,15 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
                         height = 34.dp,
                     )
                 } else {
+                    // Khi đọc sổ lỗi không được hiện 0đ vì dễ hiểu nhầm là sổ đã hết tiền.
                     KhonText(
-                        stringResource(R.string.entry_money_display, if (hidden) "••••••" else formatVnd(overview.balance)),
-                        Modifier.weight(1f), tone = KhonTextTone.OnHero, style = KhonType.DisplayL,
+                        when {
+                            state.failed -> unavailable
+                            hidden -> stringResource(R.string.entry_money_display, "••••••")
+                            else -> stringResource(R.string.entry_money_display, formatVnd(overview.balance))
+                        },
+                        Modifier.weight(1f).semantics { if (state.failed) contentDescription = unavailableText },
+                        tone = KhonTextTone.OnHero, style = KhonType.DisplayL,
                     )
                 }
                 IconButton(onClick = { hidden = !hidden }) {
@@ -91,8 +107,8 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.4f))
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                HomeSubtotal(R.string.home_today, if (hidden) "••••" else stringResource(R.string.home_currency, formatVnd(overview.todaySpent)), Modifier.weight(1f))
-                HomeSubtotal(R.string.home_monthly_spent, if (hidden) "••••" else stringResource(R.string.home_currency, formatVnd(overview.monthSpent)), Modifier.weight(1f), month)
+                HomeSubtotal(R.string.home_today, subtotal(overview.todaySpent), Modifier.weight(1f), loading = state.loading)
+                HomeSubtotal(R.string.home_monthly_spent, subtotal(overview.monthSpent), Modifier.weight(1f), month, state.loading)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

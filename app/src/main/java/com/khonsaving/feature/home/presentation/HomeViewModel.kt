@@ -8,10 +8,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
+import java.util.Calendar
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -22,7 +27,8 @@ internal class HomeViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun observeOverview() {
-        refresh.flatMapLatest {
+        // Thử lại hoặc sang ngày mới đều dựng lại luồng với "hôm nay" và "tháng này" mới.
+        combine(refresh, ledgerDayChanges()) { _, _ -> }.flatMapLatest {
             val today = ledgerCalendar()
             val dateMillis = today.timeInMillis
             observeLedgerOverview(today)
@@ -42,5 +48,28 @@ internal class HomeViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { sendEffect(effect) }
+    }
+}
+
+/**
+ * Phát một giá trị ngay khi bắt đầu rồi phát lại mỗi lần sang ngày mới (giờ Việt Nam), để Trang chủ
+ * mở liên tục qua nửa đêm hoặc đầu tháng vẫn tính đúng "Hôm nay" và "Đã chi tháng này".
+ * [now] và [wait] truyền vào được để kiểm thử không cần chờ thật.
+ */
+internal fun ledgerDayChanges(
+    now: () -> Calendar = { ledgerCalendar() },
+    wait: suspend (Long) -> Unit = { delay(it) },
+): Flow<Unit> = flow {
+    while (true) {
+        val current = now()
+        emit(Unit)
+        val nextDay = (current.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, 1)
+        }
+        wait(nextDay.timeInMillis - current.timeInMillis)
     }
 }

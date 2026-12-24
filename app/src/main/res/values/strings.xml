@@ -71,6 +71,8 @@
     <string name="home_hide_amounts">Ẩn các số tiền trên Trang chủ</string>
     <string name="home_show_amounts">Hiện các số tiền trên Trang chủ</string>
     <string name="home_recent">Gần đây</string>
+    <string name="home_amount_unavailable">—</string>
+    <string name="home_amount_unavailable_description">Chưa đọc được số liệu</string>
     <string name="home_empty_title">Sổ còn trống</string>
     <string name="home_empty_hint">Ghi khoản đầu tiên bằng nút Chi, hoặc quét một mã QR.</string>
     <plurals name="home_pending_badge">
