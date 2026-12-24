@@ -32,6 +32,7 @@ import com.khonsaving.core.ui.component.KhonInlineError
 import com.khonsaving.core.ui.component.KhonListRow
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
+import com.khonsaving.domain.ledger.model.HistoryFilter
 import com.khonsaving.feature.history.presentation.HistoryDateField
 import com.khonsaving.feature.history.presentation.HistoryIntent
 import com.khonsaving.feature.history.presentation.HistoryPeriod
@@ -49,80 +50,108 @@ internal fun HistoryFilterSheet(state: HistoryState, openDraft: HistorySelection
     KhonBottomSheet(
         visible = openDraft != null,
         onDismissRequest = { onIntent(HistoryIntent.DismissFilters) },
-        showDragHandle = false,
+        title = stringResource(R.string.history_filter),
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (state.choosingCategories) {
-                KhonText(stringResource(R.string.entry_choose_category), style = KhonType.TitleM, tone = KhonTextTone.Primary)
-                val categories = state.categories.filter { filter.kind == null || it.kind == filter.kind }
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    categories.forEach { category ->
-                        val checked = category.id in filter.categoryIds
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked, { onIntent(HistoryIntent.ToggleCategory(category.id)) })
-                            KhonText(category.name, style = KhonType.BodyM, tone = KhonTextTone.Primary)
-                        }
-                    }
-                }
-                KhonButton(stringResource(R.string.entry_done), { onIntent(HistoryIntent.CloseCategories) })
-            } else {
-                KhonText(stringResource(R.string.history_filter), style = KhonType.TitleM, tone = KhonTextTone.Primary)
-                FilterLabel(stringResource(R.string.history_period))
+            FilterLabel(stringResource(R.string.history_period))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KhonChip(stringResource(R.string.history_month), draft.period == HistoryPeriod.Month, {
+                    onIntent(HistoryIntent.ChoosePeriod(HistoryPeriod.Month))
+                })
+                KhonChip(stringResource(R.string.history_week), draft.period == HistoryPeriod.Week, {
+                    onIntent(HistoryIntent.ChoosePeriod(HistoryPeriod.Week))
+                })
+                KhonChip(stringResource(R.string.history_custom), draft.period == HistoryPeriod.Custom, {
+                    onIntent(HistoryIntent.ChoosePeriod(HistoryPeriod.Custom))
+                })
+            }
+            if (draft.period == HistoryPeriod.Custom) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KhonChip(stringResource(R.string.history_month), draft.period == HistoryPeriod.Month, {
-                        onIntent(HistoryIntent.ChoosePeriod(HistoryPeriod.Month))
-                    })
-                    KhonChip(stringResource(R.string.history_week), draft.period == HistoryPeriod.Week, {
-                        onIntent(HistoryIntent.ChoosePeriod(HistoryPeriod.Week))
-                    })
-                    KhonChip(stringResource(R.string.history_custom), draft.period == HistoryPeriod.Custom, {
-                        onIntent(HistoryIntent.ChoosePeriod(HistoryPeriod.Custom))
-                    })
-                }
-                if (draft.period == HistoryPeriod.Custom) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KhonListRow(
-                            title = stringResource(R.string.history_from_date), modifier = Modifier.weight(1f),
-                            subtitle = filter.fromDate?.let(::displayHistoryDate),
-                            onClick = { onIntent(HistoryIntent.PickDate(HistoryDateField.From)) }, showChevron = false,
-                            icon = { KhonIcon(KhonGlyph.Calendar, null, tint = colors.primary, size = 20.dp) },
-                        )
-                        KhonListRow(
-                            title = stringResource(R.string.history_through_date), modifier = Modifier.weight(1f),
-                            subtitle = filter.throughDate?.let(::displayHistoryDate),
-                            onClick = { onIntent(HistoryIntent.PickDate(HistoryDateField.Through)) }, showChevron = false,
-                            icon = { KhonIcon(KhonGlyph.Calendar, null, tint = colors.primary, size = 20.dp) },
-                        )
-                    }
-                    if (draft.invalidRange) KhonInlineError(stringResource(R.string.history_invalid_dates))
-                }
-                FilterLabel(stringResource(R.string.history_kind))
-                HistoryKinds(filter.kind) { onIntent(HistoryIntent.DraftKind(it)) }
-                FilterLabel(stringResource(R.string.entry_category))
-                Surface(
-                    Modifier.fillMaxWidth(), color = colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    shadowElevation = 3.dp,
-                ) {
                     KhonListRow(
-                        title = stringResource(R.string.entry_category),
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        subtitle = state.categories.filter { it.id in filter.categoryIds }.joinToString { it.name }
-                            .ifEmpty { stringResource(R.string.history_all_categories) },
-                        subtitleMaxLines = 2,
-                        onClick = { onIntent(HistoryIntent.OpenCategories) },
-                        icon = { KhonIcon(KhonGlyph.Grid, null, tint = colors.primary, size = 20.dp) },
+                        title = stringResource(R.string.history_from_date), modifier = Modifier.weight(1f),
+                        subtitle = filter.fromDate?.let(::displayHistoryDate),
+                        onClick = { onIntent(HistoryIntent.PickDate(HistoryDateField.From)) }, showChevron = false,
+                        icon = { KhonIcon(KhonGlyph.Calendar, null, tint = colors.primary, size = 20.dp) },
+                    )
+                    KhonListRow(
+                        title = stringResource(R.string.history_through_date), modifier = Modifier.weight(1f),
+                        subtitle = filter.throughDate?.let(::displayHistoryDate),
+                        onClick = { onIntent(HistoryIntent.PickDate(HistoryDateField.Through)) }, showChevron = false,
+                        icon = { KhonIcon(KhonGlyph.Calendar, null, tint = colors.primary, size = 20.dp) },
                     )
                 }
-                KhonButton(
-                    stringResource(R.string.history_apply, state.previewCount),
-                    { onIntent(HistoryIntent.ApplyFilters) },
-                    enabled = !draft.invalidRange,
-                )
-                KhonButton(stringResource(R.string.history_reset), { onIntent(HistoryIntent.ResetFilters) }, style = KhonButtonStyle.Outline)
+                if (draft.invalidRange) KhonInlineError(stringResource(R.string.history_invalid_dates))
             }
+            FilterLabel(stringResource(R.string.history_kind))
+            HistoryKinds(filter.kind) { onIntent(HistoryIntent.DraftKind(it)) }
+            FilterLabel(stringResource(R.string.entry_category))
+            Surface(
+                Modifier.fillMaxWidth(), color = colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                shadowElevation = 3.dp,
+            ) {
+                KhonListRow(
+                    title = stringResource(R.string.entry_category),
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    subtitle = state.categories.filter { it.id in filter.categoryIds }.joinToString { it.name }
+                        .ifEmpty { stringResource(R.string.history_all_categories) },
+                    subtitleMaxLines = 2,
+                    onClick = { onIntent(HistoryIntent.OpenCategories) },
+                    icon = { KhonIcon(KhonGlyph.Grid, null, tint = colors.primary, size = 20.dp) },
+                )
+            }
+            KhonButton(
+                stringResource(R.string.history_apply, state.previewCount),
+                { onIntent(HistoryIntent.ApplyFilters) },
+                enabled = !draft.invalidRange,
+            )
+            KhonButton(stringResource(R.string.history_reset), { onIntent(HistoryIntent.ResetFilters) }, style = KhonButtonStyle.Outline)
+
+        }
+    }
+
+    HistoryCategorySheet(
+        state = state,
+        filter = filter,
+        visible = openDraft != null && state.choosingCategories,
+        onIntent = onIntent,
+    )
+}
+
+@Composable
+private fun HistoryCategorySheet(
+    state: HistoryState,
+    filter: HistoryFilter,
+    visible: Boolean,
+    onIntent: (HistoryIntent) -> Unit,
+) {
+    // Lựa chọn tạm: chỉ ghi vào bộ lọc khi bấm Xong, đóng bằng X thì bỏ.
+    var pending by remember(visible) { mutableStateOf(filter.categoryIds) }
+    KhonBottomSheet(
+        visible = visible,
+        onDismissRequest = { onIntent(HistoryIntent.CloseCategories) },
+        title = stringResource(R.string.entry_choose_category),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val categories = state.categories.filter { filter.kind == null || it.kind == filter.kind }
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                categories.forEach { category ->
+                    val checked = category.id in pending
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, { pending = if (checked) pending - category.id else pending + category.id })
+                        KhonText(category.name, style = KhonType.BodyM, tone = KhonTextTone.Primary)
+                    }
+                }
+            }
+            KhonButton(stringResource(R.string.entry_done), {
+                onIntent(HistoryIntent.SetCategories(pending))
+                onIntent(HistoryIntent.CloseCategories)
+            })
         }
     }
 }

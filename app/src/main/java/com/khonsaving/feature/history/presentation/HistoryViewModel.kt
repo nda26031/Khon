@@ -74,10 +74,7 @@ internal class HistoryViewModel @Inject constructor(
             is HistoryIntent.ChoosePeriod -> draft { changePeriod(intent.period) }
             HistoryIntent.OpenCategories -> change { copy(choosingCategories = true) }
             HistoryIntent.CloseCategories -> change { copy(choosingCategories = false) }
-            is HistoryIntent.ToggleCategory -> draft {
-                val ids = filter.categoryIds
-                copy(filter = filter.copy(categoryIds = if (intent.id in ids) ids - intent.id else ids + intent.id))
-            }
+            is HistoryIntent.SetCategories -> draft { copy(filter = filter.copy(categoryIds = intent.ids)) }
             is HistoryIntent.PickDate -> state.value.draft?.filter?.let { filter ->
                 val date = if (intent.field == HistoryDateField.From) filter.fromDate else filter.throughDate
                 emitEffect(HistoryEffect.PickDate(intent.field, date ?: ledgerCalendar().ledgerDate()))

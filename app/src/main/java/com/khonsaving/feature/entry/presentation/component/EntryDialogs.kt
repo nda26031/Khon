@@ -79,6 +79,7 @@ internal fun EntryCategorySheet(
     KhonBottomSheet(
         visible = visible,
         onDismissRequest = { if (!state.busy) dismiss() },
+        title = stringResource(title),
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -87,7 +88,6 @@ internal fun EntryCategorySheet(
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            KhonText(stringResource(title), tone = KhonTextTone.Primary, style = KhonType.TitleM)
             cells.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { category ->

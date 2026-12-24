@@ -86,14 +86,14 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
                     onIntent(EntryIntent.Close)
                 },
             )
-            if (!showCategories) EntryKindSelector(entry.kind, !state.busy) {
+            EntryKindSelector(entry.kind, !state.busy) {
                 onIntent(EntryIntent.ChooseKind(it))
             }
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (!showCategories) KhonText(
+                KhonText(
                     stringResource(if (income) R.string.entry_income_amount else R.string.entry_expense_amount),
                     tone = KhonTextTone.Secondary,
                     style = KhonType.LabelS,
@@ -106,7 +106,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
                 )
                 if (amountError != null) EntryErrorText(amountError)
             }
-            if (!showCategories) Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
+            Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     KhonListRow(
                         title = stringResource(R.string.entry_category),
@@ -126,7 +126,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
                     )
                 }
             }
-            if (!showCategories) EntryKeypad(
+            EntryKeypad(
                 enabled = !state.busy,
                 digit = { onIntent(EntryIntent.EnterDigits(it)) },
                 backspace = { onIntent(EntryIntent.Backspace) },
@@ -135,7 +135,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             if (state.error == EntryError.Changed) EntryErrorText(EntryError.Changed)
         }
         if (state.error == EntryError.Storage) EntryStorageError { onIntent(EntryIntent.Retry) }
-        if (!showCategories) KhonButton(
+        KhonButton(
             label = stringResource(
                 if (state.busy) R.string.entry_processing
                 else if (state.editing) R.string.history_save_edit

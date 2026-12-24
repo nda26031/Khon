@@ -35,7 +35,7 @@ internal sealed interface HistoryIntent {
     data class ChoosePeriod(val period: HistoryPeriod) : HistoryIntent
     data class ChooseDate(val field: HistoryDateField, val date: String) : HistoryIntent
     data class PickDate(val field: HistoryDateField) : HistoryIntent
-    data class ToggleCategory(val id: String) : HistoryIntent
+    data class SetCategories(val ids: Set<String>) : HistoryIntent
     data class OpenRecord(val id: String) : HistoryIntent
     data object OpenFilters : HistoryIntent
     data object DismissFilters : HistoryIntent
