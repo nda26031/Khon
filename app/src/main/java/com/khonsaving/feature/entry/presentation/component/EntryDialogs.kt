@@ -12,13 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.CategoryIcon
+import com.khonsaving.core.ui.component.KhonBottomSheet
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.component.KhonGlyph
@@ -52,10 +51,10 @@ import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryCategorySheet(
     state: EntryState,
+    visible: Boolean,
     dismiss: () -> Unit,
     select: (EntryCategory) -> Unit,
     add: (String) -> Unit,
@@ -69,10 +68,17 @@ internal fun EntryCategorySheet(
         else R.string.entry_category_expense
     val cells: List<EntryCategory?> = categories + listOf(null)
 
-    ModalBottomSheet(
+    LaunchedEffect(visible) {
+        if (!visible) {
+            query = ""
+            adding = false
+            name = ""
+        }
+    }
+
+    KhonBottomSheet(
+        visible = visible,
         onDismissRequest = { if (!state.busy) dismiss() },
-        containerColor = colors.page,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
             Modifier.fillMaxWidth()

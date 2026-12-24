@@ -80,5 +80,5 @@ internal fun HistoryScreen(state: HistoryState, onIntent: (HistoryIntent) -> Uni
             }
         }
     }
-    if (state.draft != null) HistoryFilterSheet(state, state.draft, onIntent)
+    HistoryFilterSheet(state, state.draft, onIntent)
 }

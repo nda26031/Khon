@@ -171,14 +171,13 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             containerColor = colors.surface,
         )
     }
-    if (showCategories) {
-        EntryCategorySheet(
-            state = state,
-            dismiss = { onIntent(EntryIntent.DismissCategories) },
-            select = { onIntent(EntryIntent.ChooseCategory(it.id)) },
-            add = { onIntent(EntryIntent.AddCategory(it)) },
-        )
-    }
+    EntryCategorySheet(
+        state = state,
+        visible = showCategories,
+        dismiss = { onIntent(EntryIntent.DismissCategories) },
+        select = { onIntent(EntryIntent.ChooseCategory(it.id)) },
+        add = { onIntent(EntryIntent.AddCategory(it)) },
+    )
     state.details?.let { details ->
         EntryDetailsDialog(details, onIntent)
     }

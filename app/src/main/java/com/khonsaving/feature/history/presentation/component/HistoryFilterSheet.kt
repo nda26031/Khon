@@ -9,16 +9,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
+import com.khonsaving.core.ui.component.KhonBottomSheet
 import com.khonsaving.core.ui.component.KhonButton
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
@@ -36,16 +38,18 @@ import com.khonsaving.feature.history.presentation.HistoryPeriod
 import com.khonsaving.feature.history.presentation.HistorySelection
 import com.khonsaving.feature.history.presentation.HistoryState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HistoryFilterSheet(state: HistoryState, draft: HistorySelection, onIntent: (HistoryIntent) -> Unit) {
+internal fun HistoryFilterSheet(state: HistoryState, openDraft: HistorySelection?, onIntent: (HistoryIntent) -> Unit) {
     val colors = LocalKhonColors.current
+    // Giữ bản nháp cuối để nội dung không biến mất giữa chừng khi sheet đang đóng.
+    var lastDraft by remember { mutableStateOf(openDraft) }
+    if (openDraft != null) lastDraft = openDraft
+    val draft = lastDraft ?: return
     val filter = draft.filter
-    ModalBottomSheet(
+    KhonBottomSheet(
+        visible = openDraft != null,
         onDismissRequest = { onIntent(HistoryIntent.DismissFilters) },
-        containerColor = colors.page,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = null,
+        showDragHandle = false,
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
