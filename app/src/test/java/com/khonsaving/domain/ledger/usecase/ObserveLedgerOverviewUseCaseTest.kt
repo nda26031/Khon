@@ -14,23 +14,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ObserveLedgerOverviewUseCaseTest {
+    private val currentExpense = PostedTransaction("one", EntryKind.EXPENSE, 50_000, "2025-12-31", 500)
+    private val earlierExpense = PostedTransaction("two", EntryKind.EXPENSE, 25_000, "2025-12-30", 500)
+    private val income = PostedTransaction("three", EntryKind.INCOME, 100_000, "2025-12-31", 500)
+    private val novemberExpense = PostedTransaction("four", EntryKind.EXPENSE, 400_000, "2025-11-15", 500)
+    private val novemberIncome = PostedTransaction("five", EntryKind.INCOME, 1_000_000, "2025-11-02", 500)
+    private val recent = listOf(RecentTransaction(currentExpense, "Ăn uống", "food", "food"))
+
+    /** Kho giả lọc theo khoảng ngày `[start, end)` như truy vấn thật. */
+    private val repository = object : LedgerRepository {
+        private val all = listOf(currentExpense, earlierExpense, income, novemberExpense, novemberIncome)
+
+        override fun recent(limit: Int) = flowOf(recent).also { assertEquals(4, limit) }
+
+        override fun postedBetween(start: String, end: String) =
+            flowOf(all.filter { it.transactionDate >= start && it.transactionDate < end })
+    }
+
     @Test
     fun keepsTheCalendarMonthAndOnlyCountsTodaysExpensesInTheDailyTotal() = runBlocking {
         val today = ledgerCalendar().apply { set(2025, Calendar.DECEMBER, 31) }
-        val currentExpense = PostedTransaction("one", EntryKind.EXPENSE, 50_000, "2025-12-31", 500)
-        val earlierExpense = PostedTransaction("two", EntryKind.EXPENSE, 25_000, "2025-12-30", 500)
-        val income = PostedTransaction("three", EntryKind.INCOME, 100_000, "2025-12-31", 500)
-        val recent = listOf(RecentTransaction(currentExpense, "Ăn uống", "food", "food"))
-        val repository = object : LedgerRepository {
-            override fun recent(limit: Int) = flowOf(recent).also { assertEquals(4, limit) }
-
-            override fun postedBetween(start: String, end: String) = flowOf(
-                listOf(currentExpense, earlierExpense, income),
-            ).also {
-                assertEquals("2025-12-01", start)
-                assertEquals("2026-01-01", end)
-            }
-        }
 
         val overview = ObserveLedgerOverviewUseCase(repository)(today).first()
 
@@ -38,5 +41,30 @@ class ObserveLedgerOverviewUseCaseTest {
         assertEquals(BigInteger.valueOf(50_000), overview.todaySpent)
         assertEquals(BigInteger.valueOf(75_000), overview.monthSpent)
         assertEquals(recent, overview.recent)
+    }
+
+    @Test
+    fun viewingAnotherMonthChangesBalanceAndMonthlySpendingButNotTodaysSpending() = runBlocking {
+        val today = ledgerCalendar().apply { set(2025, Calendar.DECEMBER, 31) }
+        val november = ledgerCalendar().apply { set(2025, Calendar.NOVEMBER, 1) }
+
+        val overview = ObserveLedgerOverviewUseCase(repository)(today, november).first()
+
+        assertEquals(BigInteger.valueOf(600_000), overview.balance)
+        assertEquals(BigInteger.valueOf(400_000), overview.monthSpent)
+        // "Hôm nay" vẫn là chi tiêu của ngày thực 31/12, không phải của tháng 11.
+        assertEquals(BigInteger.valueOf(50_000), overview.todaySpent)
+    }
+
+    @Test
+    fun monthWithoutTransactionsIsZeroButTodayStaysReal() = runBlocking {
+        val today = ledgerCalendar().apply { set(2025, Calendar.DECEMBER, 31) }
+        val october = ledgerCalendar().apply { set(2025, Calendar.OCTOBER, 1) }
+
+        val overview = ObserveLedgerOverviewUseCase(repository)(today, october).first()
+
+        assertEquals(BigInteger.ZERO, overview.balance)
+        assertEquals(BigInteger.ZERO, overview.monthSpent)
+        assertEquals(BigInteger.valueOf(50_000), overview.todaySpent)
     }
 }

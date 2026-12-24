@@ -79,9 +79,13 @@ class HistoryScreenTest {
         val headerDate = SimpleDateFormat("EEEE, dd/MM/yyyy", Locale.forLanguageTag("vi-VN")).apply {
             timeZone = today.timeZone
         }.format(today.time)
+            // Trang chủ viết hoa từng chữ của thứ ("Thứ Năm") theo Figma.
+            .split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.titlecase() } }
         compose.onNodeWithContentDescription("Khôn.").assertIsDisplayed()
         compose.onNodeWithText(headerDate).assertIsDisplayed()
-        tap("Xem tất cả")
+        // Mở Lịch sử bằng menu dưới: khoản mẫu được ghi qua một kết nối Room riêng nên Trang chủ không thấy
+        // thay đổi này và ẩn "Xem tất cả" khi sổ trống. Nút đó đã có test riêng ở HomeScreenTest.
+        compose.onNodeWithContentDescription("Lịch sử").performClick()
         waitFor("Lịch sử")
         search("5731")
         waitFor("Không tìm thấy khoản nào")
@@ -122,6 +126,18 @@ class HistoryScreenTest {
         waitFor("Hoàn tác")
         compose.onNodeWithContentDescription("Quay lại").performClick()
         waitFor("Không tìm thấy khoản nào")
+    }
+
+    @Test
+    fun tappingARecentRowOnHomeOpensThatTransactionsDetail() {
+        // Đi vòng qua Lịch sử rồi về Trang chủ để Trang chủ đọc lại sổ sau khi khoản mẫu được ghi.
+        compose.onNodeWithContentDescription("Lịch sử").performClick()
+        waitFor("Lịch sử")
+        compose.onNodeWithContentDescription("Trang chủ").performClick()
+        waitFor("−57.312đ")
+        tap("−57.312đ")
+        waitFor(note)
+        waitFor("Sửa khoản")
     }
 
     private fun search(query: String) =

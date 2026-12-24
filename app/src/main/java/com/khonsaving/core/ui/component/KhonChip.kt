@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.khonsaving.core.ui.theme.KhonSpacing
@@ -22,12 +23,14 @@ internal fun KhonChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = LocalKhonColors.current
     Box(
         modifier = modifier
             .heightIn(min = KhonSpacing.TouchTarget)
-            .selectable(selected = selected, role = Role.Button, onClick = onClick),
+            .alpha(if (enabled) 1f else 0.4f)
+            .selectable(selected = selected, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
