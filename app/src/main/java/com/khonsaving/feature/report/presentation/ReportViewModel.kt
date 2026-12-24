@@ -3,6 +3,8 @@ package com.khonsaving.feature.report.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.fold
+import com.khonsaving.core.result.map
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ReportPeriod
 import com.khonsaving.domain.ledger.model.ReportSummary
@@ -16,7 +18,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -45,16 +46,17 @@ internal class ReportViewModel @Inject constructor(
                 selection.flatMapLatest { chosen ->
                     val window = reportWindow(chosen.period, reportAnchor(chosen.period, ledgerCalendar(), chosen.offset))
                     repository.records(window.start, window.endExclusive)
-                        .map<_, ReportSummary?> { records ->
-                            buildReport(chosen.period, chosen.offset, ledgerCalendar(), records)
+                        .map { result ->
+                            result.map { records -> buildReport(chosen.period, chosen.offset, ledgerCalendar(), records) }
                         }
                         .flowOn(Dispatchers.Default)
-                        .catch { emit(null) }
                 }
-            }.collect { summary ->
+            }.collect { result ->
                 setState {
-                    if (summary == null) copy(loading = false, failed = true)
-                    else copy(summary = summary, loading = false, failed = false)
+                    result.fold(
+                        onSuccess = { copy(summary = it, loading = false, failed = false) },
+                        onFailure = { copy(loading = false, failed = true) },
+                    )
                 }
             }
         }

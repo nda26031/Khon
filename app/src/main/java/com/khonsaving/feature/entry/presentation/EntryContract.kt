@@ -1,5 +1,6 @@
 package com.khonsaving.feature.entry.presentation
 
+import com.khonsaving.core.result.AppError
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ManualEntry
 import com.khonsaving.domain.ledger.repository.EntryCategory
@@ -18,6 +19,8 @@ internal data class EntryState(
     val categories: List<EntryCategory> = emptyList(),
     val busy: Boolean = false,
     val error: EntryError? = null,
+    /** Nguyên nhân khi `error == Storage`, để hiện đúng câu báo lỗi theo loại lỗi hạ tầng. */
+    val failure: AppError? = null,
     val dirty: Boolean = false,
     val draftOffer: String? = null,
     val draftConflict: Boolean = false,

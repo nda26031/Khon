@@ -3,6 +3,9 @@ package com.khonsaving.feature.entry.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.AppError
+import com.khonsaving.core.result.fold
+import com.khonsaving.core.result.getOrElse
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ManualEntry
 import com.khonsaving.domain.ledger.model.appendAmount
@@ -19,9 +22,7 @@ import com.khonsaving.domain.ledger.repository.PostResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -32,6 +33,8 @@ internal class EntryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
 ) : MviViewModel<EntryState, EntryIntent, EntryEffect>(restoreState(savedState)) {
     private var retryAction: (suspend () -> Unit)? = null
+    // Lỗi hạ tầng của lần chạy hiện tại trong runStorage; null nghĩa là thao tác không gặp lỗi.
+    private var storageFailure: AppError? = null
     private var categoryJob: Job? = null
     private val editId: String? = savedState["editId"]
     private var originalCategory: EntryCategory? = null
@@ -90,13 +93,13 @@ internal class EntryViewModel @Inject constructor(
 
     private fun initialize() {
         runStorage {
-            ledger.seedCategories()
+            ledger.seedCategories().getOrElse { return@runStorage fail(it) }
             if (editId != null) {
                 initializeEdit(editId)
                 return@runStorage
             }
             val entry = state.value.entry
-            when (val posted = ledger.existingResult(entry.id)) {
+            when (val posted = ledger.existingResult(entry.id).getOrElse { return@runStorage fail(it) }) {
                 is PostResult.Saved -> setState { copy(saved = posted) }
                 PostResult.AlreadyUndone -> sendEffect(EntryEffect.Undone)
                 PostResult.Discarded -> sendEffect(EntryEffect.Close)
@@ -105,7 +108,7 @@ internal class EntryViewModel @Inject constructor(
                     val offer = if (savedState.get<Boolean>("entry.started") == true) {
                         savedState.get<String>("entry.offer")
                     } else {
-                        ledger.currentDraft(entry.kind)
+                        ledger.currentDraft(entry.kind).getOrElse { return@runStorage fail(it) }
                     }
                     setState { copy(dirty = dirty, draftOffer = offer) }
                 }
@@ -116,7 +119,7 @@ internal class EntryViewModel @Inject constructor(
     }
 
     private suspend fun initializeEdit(id: String) {
-        val record = history.record(id).first()
+        val record = history.record(id).first().getOrElse { return fail(it) }
         if (record == null) {
             setState { copy(error = EntryError.Changed) }
             return
@@ -138,13 +141,18 @@ internal class EntryViewModel @Inject constructor(
     private fun observeCategories() {
         categoryJob?.cancel()
         categoryJob = viewModelScope.launch {
-            ledger.categories.catch {
-                setState { copy(error = EntryError.Storage) }
-                retryAction = { observeCategories() }
-            }.collect { items ->
-                val original = originalCategory
-                val categories = if (original != null && items.none { it.id == original.id }) items + original else items
-                setState { copy(categories = categories) }
+            ledger.categories.collect { result ->
+                result.fold(
+                    onSuccess = { items ->
+                        val original = originalCategory
+                        val categories = if (original != null && items.none { it.id == original.id }) items + original else items
+                        setState { copy(categories = categories) }
+                    },
+                    onFailure = { error ->
+                        setState { copy(error = EntryError.Storage, failure = error) }
+                        retryAction = { observeCategories() }
+                    },
+                )
             }
         }
     }
@@ -152,7 +160,7 @@ internal class EntryViewModel @Inject constructor(
     private fun chooseDraft(continueDraft: Boolean) {
         val id = state.value.draftOffer ?: return
         runStorage {
-            val draft = if (continueDraft) ledger.loadDraft(id) else null
+            val draft = if (continueDraft) ledger.loadDraft(id).getOrElse { return@runStorage fail(it) } else null
             setState {
                 copy(entry = draft ?: entry, dirty = false, draftOffer = null)
             }
@@ -179,7 +187,7 @@ internal class EntryViewModel @Inject constructor(
 
     private fun addCategory(name: String) {
         runStorage {
-            val category = ledger.addCategory(state.value.entry.kind, name)
+            val category = ledger.addCategory(state.value.entry.kind, name).getOrElse { return@runStorage fail(it) }
             if (category == null) setState { copy(error = EntryError.CategoryName) }
             else {
                 setState {
@@ -199,7 +207,7 @@ internal class EntryViewModel @Inject constructor(
         runStorage {
             val editVersion = savedState.get<Long>("entry.editVersion")
             if (state.value.editing && editVersion != null) {
-                when (history.update(state.value.entry, editVersion)) {
+                when (history.update(state.value.entry, editVersion).getOrElse { return@runStorage fail(it) }) {
                     HistoryUpdate.Saved -> sendEffect(EntryEffect.Close)
                     HistoryUpdate.InvalidCategory -> setState { copy(error = EntryError.Category) }
                     HistoryUpdate.InvalidFields -> setState { copy(error = EntryError.Fields) }
@@ -207,7 +215,7 @@ internal class EntryViewModel @Inject constructor(
                 }
                 return@runStorage
             }
-            when (val result = ledger.post(state.value.entry)) {
+            when (val result = ledger.post(state.value.entry).getOrElse { return@runStorage fail(it) }) {
                 is PostResult.Saved -> setState { copy(saved = result) }
                 PostResult.InvalidCategory -> setState { copy(error = EntryError.Category) }
                 PostResult.InvalidFields -> setState { copy(error = EntryError.Fields) }
@@ -218,20 +226,20 @@ internal class EntryViewModel @Inject constructor(
     }
 
     private fun keepDraft(replace: Boolean) = runStorage {
-        when (ledger.keepDraft(state.value.entry, replace)) {
+        when (ledger.keepDraft(state.value.entry, replace).getOrElse { return@runStorage fail(it) }) {
             KeepDraftResult.Kept, KeepDraftResult.Closed -> sendEffect(EntryEffect.Close)
             KeepDraftResult.Occupied -> updatePresentation { copy(draftConflict = true) }
         }
     }
 
     private fun discardDraft() = runStorage {
-        if (!state.value.editing) ledger.discardDraft(state.value.entry.id)
+        if (!state.value.editing) ledger.discardDraft(state.value.entry.id).getOrElse { return@runStorage fail(it) }
         sendEffect(EntryEffect.Close)
     }
 
     private fun undo() = runStorage {
         val saved = state.value.saved ?: return@runStorage
-        ledger.undo(saved.id)
+        ledger.undo(saved.id).getOrElse { return@runStorage fail(it) }
         sendEffect(EntryEffect.Undone)
     }
 
@@ -270,18 +278,22 @@ internal class EntryViewModel @Inject constructor(
         if (state.value.busy) return
         setState { copy(busy = true, error = null) }
         viewModelScope.launch {
-            try {
-                withLoading { action() }
+            storageFailure = null
+            withLoading { action() }
+            val failure = storageFailure
+            if (failure == null) {
                 retryAction = null
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (_: Exception) {
+            } else {
                 retryAction = action
-                setState { copy(error = EntryError.Storage) }
-            } finally {
-                setState { copy(busy = false) }
+                setState { copy(error = EntryError.Storage, failure = failure) }
             }
+            setState { copy(busy = false) }
         }
+    }
+
+    /** Ghi nhận lỗi hạ tầng để runStorage báo lỗi và cho thử lại. */
+    private fun fail(error: AppError) {
+        storageFailure = error
     }
 
     private fun remember() {

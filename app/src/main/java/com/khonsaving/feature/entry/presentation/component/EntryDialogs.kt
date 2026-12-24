@@ -135,7 +135,7 @@ internal fun EntryCategorySheet(
                         errorMessage = if (state.error == EntryError.CategoryName)
                             stringResource(R.string.entry_error_category_name) else null,
                     )
-                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
+                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
                 }
             },
             confirmButton = {

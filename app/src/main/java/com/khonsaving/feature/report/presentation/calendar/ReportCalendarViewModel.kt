@@ -3,6 +3,8 @@ package com.khonsaving.feature.report.presentation.calendar
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.fold
+import com.khonsaving.core.result.map
 import com.khonsaving.domain.ledger.model.HistoryRecord
 import com.khonsaving.domain.ledger.model.ReportPeriod
 import com.khonsaving.domain.ledger.model.ledgerCalendar
@@ -16,7 +18,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -41,17 +42,17 @@ internal class ReportCalendarViewModel @Inject constructor(
                 offset.flatMapLatest { shown ->
                     val range = reportRange(ReportPeriod.Month, reportAnchor(ReportPeriod.Month, ledgerCalendar(), shown))
                     repository.records(range.start, range.endExclusive)
-                        .map<_, Pair<String, List<HistoryRecord>>?> { range.start to it }
+                        .map { result -> result.map { range.start to it } }
                         .flowOn(Dispatchers.Default)
-                        .catch { emit(null) }
                 }
-            }.collect { loaded ->
-                if (loaded == null) {
-                    setState { copy(loading = false, failed = true) }
-                } else {
-                    records = loaded.second
-                    show(loaded.first)
-                }
+            }.collect { result ->
+                result.fold(
+                    onSuccess = { loaded ->
+                        records = loaded.second
+                        show(loaded.first)
+                    },
+                    onFailure = { setState { copy(loading = false, failed = true) } },
+                )
             }
         }
     }

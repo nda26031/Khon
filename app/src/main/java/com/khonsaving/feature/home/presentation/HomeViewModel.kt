@@ -2,6 +2,7 @@ package com.khonsaving.feature.home.presentation
 
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.fold
 import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.usecase.ObserveLedgerOverviewUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -9,7 +10,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -36,8 +36,12 @@ internal class HomeViewModel @Inject constructor(
             val month = selected?.toCalendar() ?: today
             val period = month.toHomeMonth()
             observeLedgerOverview(today, month)
-                .map { HomeState(dateMillis, it, period, loading = false) }
-                .catch { emit(HomeState(dateMillis, period = period, failed = true, loading = false)) }
+                .map { result ->
+                    result.fold(
+                        onSuccess = { HomeState(dateMillis, it, period, loading = false) },
+                        onFailure = { HomeState(dateMillis, period = period, failed = true, loading = false) },
+                    )
+                }
         }.collect { next -> setState { next } }
     }
 

@@ -53,13 +53,13 @@ class HistoryScreenTest {
         manual.seedCategories()
         // Chỉ xoá các khoản mẫu còn sót lại từ những lần chạy F11 bị gián đoạn.
         val fixtureNotes = setOf(note, editedNote, "Mẫu cà phê F11", "Mẫu cà phê F11 đã sửa")
-        history.records().first().filter { it.transaction.amountVnd == 57_312L && it.note in fixtureNotes }
+        history.records().first().ok().filter { it.transaction.amountVnd == 57_312L && it.note in fixtureNotes }
             .forEach { history.delete(it.transaction.id) }
         val today = ledgerCalendar()
         val entry = ManualEntry(
             fixtureId, EntryKind.EXPENSE, 57_312, "expense-food", today.ledgerDate(), today.minuteOfDay(), note,
         )
-        assertTrue(manual.post(entry) is PostResult.Saved)
+        assertTrue(manual.post(entry).ok() is PostResult.Saved)
     }
 
     @After

@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.CategoryIcon
@@ -120,6 +121,7 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit) {
                         },
                         Modifier.weight(1f).semantics { if (state.failed) contentDescription = unavailableText },
                         tone = KhonTextTone.OnHero, style = KhonType.DisplayL,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
                 IconButton(onClick = { hidden = !hidden }) {

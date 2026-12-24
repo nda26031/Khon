@@ -3,6 +3,8 @@ package com.khonsaving.feature.history.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.AppResult
+import com.khonsaving.core.result.errorOrNull
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.HistoryDay
 import com.khonsaving.domain.ledger.model.HistoryFilter
@@ -17,7 +19,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -37,26 +38,37 @@ internal class HistoryViewModel @Inject constructor(
         val previewCount: Int,
     )
 
+    // Lỗi hạ tầng của repository gộp thành một trạng thái để màn hiện "không đọc được" kèm nút thử lại.
+    private sealed interface Outcome {
+        data object Failed : Outcome
+        data class Loaded(val result: Result) : Outcome
+    }
+
     private val criteria = MutableStateFlow(Criteria(state.value.query, state.value.selection.filter, state.value.draft?.filter))
     private val reload = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
             reload.flatMapLatest {
-                combine(repository.records(), repository.categories(), criteria) { records, categories, current ->
+                combine(repository.records(), repository.categories(), criteria) { recordsResult, categoriesResult, current ->
+                    val failure = recordsResult.errorOrNull() ?: categoriesResult.errorOrNull()
+                    if (failure != null) return@combine Outcome.Failed
+                    val records = (recordsResult as AppResult.Success).value
+                    val categories = (categoriesResult as AppResult.Success).value
                     val groups = searchHistory(records, current.query, current.filter)
                     val previewCount = current.preview?.let { searchHistory(records, current.query, it) }
                         ?.sumOf { it.records.size } ?: 0
-                    val result: Result? = Result(groups, categories, previewCount)
-                    result
-                }.flowOn(Dispatchers.Default).catch { emit(null) }
-            }.collect { result ->
+                    Outcome.Loaded(Result(groups, categories, previewCount))
+                }.flowOn(Dispatchers.Default)
+            }.collect { outcome ->
                 setState {
-                    if (result == null) copy(loading = false, failed = true)
-                    else copy(
-                        groups = result.groups, categories = result.categories, previewCount = result.previewCount,
-                        loading = false, failed = false,
-                    )
+                    when (outcome) {
+                        Outcome.Failed -> copy(loading = false, failed = true)
+                        is Outcome.Loaded -> copy(
+                            groups = outcome.result.groups, categories = outcome.result.categories,
+                            previewCount = outcome.result.previewCount, loading = false, failed = false,
+                        )
+                    }
                 }
             }
         }

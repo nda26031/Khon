@@ -1,5 +1,7 @@
 package com.khonsaving.feature.entry.presentation
 
+import com.khonsaving.core.result.AppError
+import com.khonsaving.core.ui.format.messageRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +63,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             saved = saved,
             busy = state.busy,
             error = state.error,
+            failure = state.failure,
             retry = { onIntent(EntryIntent.Retry) },
             done = { onIntent(EntryIntent.Close) },
             addAnother = { onIntent(EntryIntent.AddAnother) },
@@ -129,7 +132,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             if (state.error == EntryError.Fields) EntryErrorText(EntryError.Fields)
             if (state.error == EntryError.Changed) EntryErrorText(EntryError.Changed)
         }
-        if (state.error == EntryError.Storage) EntryStorageError { onIntent(EntryIntent.Retry) }
+        if (state.error == EntryError.Storage) EntryStorageError(state.failure) { onIntent(EntryIntent.Retry) }
         KhonKeypad(
             onDigit = { onIntent(EntryIntent.EnterDigits(it)) },
             onBackspace = { onIntent(EntryIntent.Backspace) },
@@ -156,7 +159,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             text = {
                 Column {
                     KhonText(stringResource(R.string.entry_resume_description), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
-                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
+                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
                 }
             },
             confirmButton = {
@@ -189,7 +192,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             text = {
                 Column {
                     KhonText(stringResource(if (state.editing) R.string.history_discard_edit_description else R.string.entry_exit_description), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
-                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
+                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
                 }
             },
             confirmButton = {
@@ -217,7 +220,7 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
             text = {
                 Column {
                     KhonText(stringResource(R.string.entry_replace_draft_description), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
-                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage)
+                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
                 }
             },
             confirmButton = {
@@ -240,6 +243,7 @@ private fun SavedEntryScreen(
     saved: PostResult.Saved,
     busy: Boolean,
     error: EntryError?,
+    failure: AppError?,
     retry: () -> Unit,
     done: () -> Unit,
     addAnother: () -> Unit,
@@ -273,7 +277,7 @@ private fun SavedEntryScreen(
                 style = KhonType.DisplayL, tone = KhonTextTone.Primary, textAlign = TextAlign.Center,
             )
         }
-        if (error == EntryError.Storage) EntryStorageError(retry)
+        if (error == EntryError.Storage) EntryStorageError(failure, retry)
         KhonButton(stringResource(R.string.entry_done), done, enabled = !busy)
         KhonButton(stringResource(R.string.entry_add_another), addAnother, style = KhonButtonStyle.Outline, enabled = !busy)
         KhonButton(stringResource(R.string.entry_undo), undo, style = KhonButtonStyle.Secondary, enabled = !busy)
@@ -281,21 +285,21 @@ private fun SavedEntryScreen(
 }
 
 @Composable
-private fun EntryStorageError(retry: () -> Unit) {
+private fun EntryStorageError(failure: AppError?, retry: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { EntryErrorText(EntryError.Storage) }
+        Box(Modifier.weight(1f)) { EntryErrorText(EntryError.Storage, failure) }
         TextButton(onClick = retry) { KhonText(stringResource(R.string.entry_retry), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) }
     }
 }
 
 @Composable
-internal fun EntryErrorText(error: EntryError) {
+internal fun EntryErrorText(error: EntryError, failure: AppError? = null) {
     val text = when (error) {
         EntryError.AmountRequired -> R.string.entry_error_amount
         EntryError.AmountLimit -> R.string.entry_error_limit
         EntryError.Fields -> R.string.entry_error_fields
         EntryError.Category -> R.string.entry_error_category
-        EntryError.Storage -> R.string.entry_error_storage
+        EntryError.Storage -> failure?.messageRes() ?: R.string.entry_error_storage
         EntryError.CategoryName -> R.string.entry_error_category_name
         EntryError.Changed -> R.string.history_edit_changed
     }

@@ -2,16 +2,16 @@ package com.khonsaving.feature.category.presentation
 
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.AppError
+import com.khonsaving.core.result.AppResult
+import com.khonsaving.core.result.fold
 import com.khonsaving.domain.ledger.repository.CategoryRepository
 import com.khonsaving.domain.ledger.repository.CategoryResult
-import com.khonsaving.domain.ledger.repository.ManagedCategory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -23,12 +23,12 @@ internal class CategoryViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            reload.flatMapLatest {
-                repository.categories.map<List<ManagedCategory>, List<ManagedCategory>?> { it }.catch { emit(null) }
-            }.collect { list ->
+            reload.flatMapLatest { repository.categories }.collect { result ->
                 setState {
-                    if (list == null) copy(loading = false, failed = true)
-                    else copy(categories = list, loading = false, failed = false)
+                    result.fold(
+                        onSuccess = { copy(categories = it, loading = false, loadError = null) },
+                        onFailure = { copy(loading = false, loadError = it) },
+                    )
                 }
             }
         }
@@ -41,17 +41,23 @@ internal class CategoryViewModel @Inject constructor(
             is CategoryIntent.OpenRename -> setState {
                 copy(editor = CategoryEditor(intent.id, category(intent.id)?.name.orEmpty()), selectedId = null)
             }
-            is CategoryIntent.ChangeName -> setState { copy(editor = editor?.copy(name = intent.name, error = null)) }
+            is CategoryIntent.ChangeName -> setState {
+                copy(editor = editor?.copy(name = intent.name, nameInvalid = false, failure = null))
+            }
             CategoryIntent.DismissEditor -> if (!state.value.busy) setState { copy(editor = null) }
             CategoryIntent.ConfirmEditor -> confirmEditor()
             is CategoryIntent.OpenActions -> setState { copy(selectedId = intent.id) }
             CategoryIntent.DismissActions -> setState { copy(selectedId = null) }
             is CategoryIntent.SetHidden -> setHidden(intent.id, intent.hidden)
-            is CategoryIntent.RequestDelete -> setState { copy(confirmDeleteId = intent.id, selectedId = null, deleteFailed = false) }
-            CategoryIntent.CancelDelete -> if (!state.value.busy) setState { copy(confirmDeleteId = null, deleteFailed = false) }
+            is CategoryIntent.RequestDelete -> setState {
+                copy(confirmDeleteId = intent.id, selectedId = null, deleteBlocked = false, deleteFailure = null)
+            }
+            CategoryIntent.CancelDelete -> if (!state.value.busy) {
+                setState { copy(confirmDeleteId = null, deleteBlocked = false, deleteFailure = null) }
+            }
             CategoryIntent.ConfirmDelete -> confirmDelete()
             CategoryIntent.Retry -> {
-                setState { copy(loading = true, failed = false) }
+                setState { copy(loading = true, loadError = null) }
                 reload.value += 1
             }
             CategoryIntent.Close -> viewModelScope.launch { sendEffect(CategoryEffect.Close) }
@@ -64,17 +70,16 @@ internal class CategoryViewModel @Inject constructor(
         if (current.busy) return
         viewModelScope.launch {
             setState { copy(busy = true) }
-            val result = runCatching {
-                if (editor.id == null) repository.add(current.kind, editor.name) else repository.rename(editor.id, editor.name)
-            }
+            val result = if (editor.id == null) repository.add(current.kind, editor.name) else repository.rename(editor.id, editor.name)
             setState {
-                val outcome = result.getOrNull()
-                when {
-                    outcome == CategoryResult.Done -> copy(editor = null, busy = false)
-                    outcome == null -> copy(editor = this.editor?.copy(error = CategoryError.Storage), busy = false)
-                    // Trùng tên, tên sai hoặc danh mục đã biến mất đều báo chung ở ô nhập tên.
-                    else -> copy(editor = this.editor?.copy(error = CategoryError.Name), busy = false)
-                }
+                result.fold(
+                    onSuccess = { outcome ->
+                        // Trùng tên, tên sai hoặc danh mục đã biến mất đều báo chung ở ô nhập tên.
+                        if (outcome == CategoryResult.Done) copy(editor = null, busy = false)
+                        else copy(editor = this.editor?.copy(nameInvalid = true), busy = false)
+                    },
+                    onFailure = { copy(editor = this.editor?.copy(failure = it), busy = false) },
+                )
             }
         }
     }
@@ -85,11 +90,16 @@ internal class CategoryViewModel @Inject constructor(
         if (current.busy) return
         viewModelScope.launch {
             setState { copy(busy = true) }
-            val result = runCatching { repository.setHidden(id, hidden) }.getOrNull()
+            val result = repository.setHidden(id, hidden)
             setState { copy(busy = false, selectedId = null) }
-            if (result == CategoryResult.Done) {
-                sendEffect(CategoryEffect.Notify(if (hidden) CategoryNotice.Hidden else CategoryNotice.Shown, category.name))
-            }
+            result.fold(
+                onSuccess = { outcome ->
+                    if (outcome == CategoryResult.Done) {
+                        sendEffect(CategoryEffect.Notify(if (hidden) CategoryNotice.Hidden else CategoryNotice.Shown, category.name))
+                    }
+                },
+                onFailure = { sendEffect(CategoryEffect.Failed(it)) },
+            )
         }
     }
 
@@ -100,15 +110,19 @@ internal class CategoryViewModel @Inject constructor(
         if (current.busy) return
         viewModelScope.launch {
             setState { copy(busy = true) }
-            val result = runCatching { repository.delete(id) }.getOrNull()
-            // Danh mục vừa có khoản mới (InUse) hoặc lỗi lưu trữ: giữ hộp xác nhận và báo lỗi.
-            if (result == CategoryResult.Done || result == CategoryResult.NotFound) {
-                setState { copy(busy = false, confirmDeleteId = null) }
-                if (result == CategoryResult.Done && category != null) {
-                    sendEffect(CategoryEffect.Notify(CategoryNotice.Deleted, category.name))
+            val result: AppResult<CategoryResult> = repository.delete(id)
+            val outcome = result.fold({ it }, { null })
+            when {
+                outcome == CategoryResult.Done || outcome == CategoryResult.NotFound -> {
+                    setState { copy(busy = false, confirmDeleteId = null) }
+                    if (outcome == CategoryResult.Done && category != null) {
+                        sendEffect(CategoryEffect.Notify(CategoryNotice.Deleted, category.name))
+                    }
                 }
-            } else {
-                setState { copy(busy = false, deleteFailed = true) }
+                // Danh mục vừa có khoản mới (InUse) hoặc bị bảo vệ: giữ hộp xác nhận và báo lý do nghiệp vụ.
+                outcome != null -> setState { copy(busy = false, deleteBlocked = true) }
+                // Lỗi hạ tầng: cũng giữ hộp xác nhận, hiện câu báo lỗi theo loại lỗi.
+                else -> setState { copy(busy = false, deleteFailure = (result as AppResult.Failure).error) }
             }
         }
     }
