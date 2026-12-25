@@ -36,13 +36,13 @@ import com.khonsaving.feature.bank.presentation.BankEffect
 import com.khonsaving.feature.bank.presentation.BankViewModel
 import kotlinx.coroutines.launch
 
-private enum class OnboardingStep { Intro, Welcome, Banks }
+private enum class OnboardingStep { Intro, Welcome, LocalOnly, Banks }
 
 /** Thời gian trượt giữa các bước giới thiệu. */
 private const val StepMillis = 320
 
 /**
- * Lần mở đầu: ba màn giới thiệu (I01 đến I03), chào mừng (01), rồi chọn ngân hàng (02).
+ * Lần mở đầu: ba màn giới thiệu (I01 đến I03), chào mừng (01), nhắc sổ chỉ nằm trên máy (A13), rồi chọn ngân hàng (02).
  * Bỏ qua ở bất kỳ bước nào đều dùng ngay được; chỉ khi rời luồng mới đánh dấu đã xem.
  */
 @Composable
@@ -62,11 +62,15 @@ internal fun OnboardingRoute(
 
     val resources = LocalResources.current
     val accountsLaterMessage = stringResource(R.string.welcome_accounts_later)
+    val restoreLaterMessage = stringResource(R.string.local_restore_later)
+    // Đăng nhập, tạo tài khoản và khôi phục từ tệp thuộc Phase sau nên chỉ báo lại.
+    val accountsLater = { scope.launch { messages.show(accountsLaterMessage, KhonToastTone.Info) }; Unit }
+    val restoreLater = { scope.launch { messages.show(restoreLaterMessage, KhonToastTone.Info) }; Unit }
     // Nút lùi đi ngược từng bước; ở trang giới thiệu đầu tiên thì để hệ thống thoát app.
-    BackHandler(enabled = step == OnboardingStep.Banks || step == OnboardingStep.Welcome ||
-        (step == OnboardingStep.Intro && pager.currentPage > 0)) {
+    BackHandler(enabled = step != OnboardingStep.Intro || pager.currentPage > 0) {
         when (step) {
-            OnboardingStep.Banks -> step = OnboardingStep.Welcome
+            OnboardingStep.Banks -> step = OnboardingStep.LocalOnly
+            OnboardingStep.LocalOnly -> step = OnboardingStep.Welcome
             OnboardingStep.Welcome -> step = OnboardingStep.Intro
             OnboardingStep.Intro -> scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
         }
@@ -98,22 +102,22 @@ internal fun OnboardingRoute(
                     onSkip = { step = OnboardingStep.Welcome },
                     onFinish = { step = OnboardingStep.Welcome },
                 )
-                OnboardingStep.Welcome -> {
-                    val accountsLater = {
-                        scope.launch { messages.show(accountsLaterMessage, KhonToastTone.Info) }
-                        Unit
-                    }
-                    WelcomeScreen(
-                        onLogin = accountsLater,
-                        onRegister = accountsLater,
-                        onStart = { step = OnboardingStep.Banks },
-                    )
-                }
+                OnboardingStep.Welcome -> WelcomeScreen(
+                    onLogin = accountsLater,
+                    onRegister = accountsLater,
+                    onStart = { step = OnboardingStep.LocalOnly },
+                )
+                OnboardingStep.LocalOnly -> LocalOnlyScreen(
+                    onBack = { step = OnboardingStep.Welcome },
+                    onContinue = { step = OnboardingStep.Banks },
+                    onRegister = accountsLater,
+                    onRestore = restoreLater,
+                )
                 OnboardingStep.Banks -> {
                     val bank: BankViewModel = hiltViewModel()
                     val state by bank.state.collectAsStateWithLifecycle()
                     val lifecycleOwner = LocalLifecycleOwner.current
-                    // Đang lưu thì nuốt nút Back, không lùi về màn chào mừng.
+                    // Đang lưu thì nuốt nút Back, không lùi về màn trước.
                     BackHandler(enabled = state.saving) {}
                     LaunchedEffect(bank, lifecycleOwner) {
                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -129,7 +133,7 @@ internal fun OnboardingRoute(
                     BankSetupScreen(
                         state = state,
                         onIntent = bank::onIntent,
-                        onBack = { step = OnboardingStep.Welcome },
+                        onBack = { step = OnboardingStep.LocalOnly },
                         onSkip = { complete() },
                     )
                 }

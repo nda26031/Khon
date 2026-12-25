@@ -62,6 +62,11 @@ class OnboardingFlowTest {
         compose.onNodeWithText("Tạo tài khoản").assertIsDisplayed()
         tap("Dùng không cần đăng nhập")
 
+        // A13: nói rõ sổ chỉ nằm trên máy rồi mới đi tiếp.
+        waitFor("Sổ chỉ nằm trên máy này")
+        compose.onNodeWithText("Không gửi dữ liệu đi đâu").assertIsDisplayed()
+        tap("Tiếp tục không đăng nhập")
+
         waitFor("Bạn hay trả bằng ngân hàng nào?")
         compose.onNodeWithContentDescription("Sử dụng MB Bank").performClick()
         compose.onNodeWithContentDescription("Sử dụng BIDV").performClick()
@@ -92,11 +97,36 @@ class OnboardingFlowTest {
     }
 
     @Test
+    fun theLocalOnlyStepExplainsTheTradeOffAndOnlyAnnouncesTheLaterFeatures() {
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Bỏ qua")
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
+        waitFor("Sổ chỉ nằm trên máy này")
+
+        compose.onNodeWithText("Dùng không đăng nhập").assertIsDisplayed()
+        compose.onNodeWithText("Bạn dùng được ngay, không cần email.").assertIsDisplayed()
+        compose.onNodeWithText("Không gửi dữ liệu đi đâu").assertIsDisplayed()
+        compose.onNodeWithText("Mất máy là mất sổ").assertIsDisplayed()
+        compose.onNodeWithText("Tự sao lưu ra tệp").assertIsDisplayed()
+        compose.onNodeWithText("Tạo tài khoản sau cũng được, sổ hiện có vẫn giữ.").assertIsDisplayed()
+
+        // Tạo tài khoản và khôi phục từ tệp chưa có: chỉ báo lại, vẫn ở màn này, chưa đánh dấu đã xem.
+        tap("Tạo tài khoản")
+        waitFor("Tài khoản sẽ có ở bản sau. Bạn vẫn dùng được ngay không cần đăng nhập.")
+        tap("Khôi phục từ tệp sao lưu")
+        waitFor("Khôi phục từ tệp sao lưu sẽ có ở bản sau.")
+        compose.onNodeWithText("Sổ chỉ nằm trên máy này").assertIsDisplayed()
+        assertTrue(!completedFlag())
+    }
+
+    @Test
     fun skippingAtEveryStepStillOpensHomeAndStoresNoBank() {
         waitFor("Quét mã, khỏi gõ tay")
         tap("Bỏ qua")
         waitFor("Dùng không cần đăng nhập")
         tap("Dùng không cần đăng nhập")
+        continueFromLocalOnly()
         waitFor("Bạn hay trả bằng ngân hàng nào?")
         compose.onNodeWithContentDescription("Sử dụng MB Bank").performClick()
         // Bỏ qua ở bước chọn ngân hàng thì bỏ cả lựa chọn đang sửa dở.
@@ -117,8 +147,11 @@ class OnboardingFlowTest {
         tap("Bắt đầu")
         waitFor("Dùng không cần đăng nhập")
         tap("Dùng không cần đăng nhập")
+        continueFromLocalOnly()
         waitFor("Bạn hay trả bằng ngân hàng nào?")
 
+        pressBack()
+        waitFor("Sổ chỉ nằm trên máy này")
         pressBack()
         waitFor("Dùng không cần đăng nhập")
         pressBack()
@@ -131,15 +164,18 @@ class OnboardingFlowTest {
     }
 
     @Test
-    fun theBackArrowOnTheBankStepReturnsToTheWelcome() {
+    fun theBackArrowsReturnFromTheBankStepToTheLocalOnlyStepThenTheWelcome() {
         waitFor("Quét mã, khỏi gõ tay")
         tap("Bỏ qua")
         waitFor("Dùng không cần đăng nhập")
         tap("Dùng không cần đăng nhập")
+        continueFromLocalOnly()
         waitFor("Bạn hay trả bằng ngân hàng nào?")
 
         compose.onNodeWithContentDescription("Quay lại").performClick()
+        waitFor("Sổ chỉ nằm trên máy này")
 
+        compose.onNodeWithContentDescription("Quay lại").performClick()
         waitFor(TAGLINE)
     }
 
@@ -149,12 +185,12 @@ class OnboardingFlowTest {
         tap("Bỏ qua")
         waitFor("Dùng không cần đăng nhập")
         tap("Dùng không cần đăng nhập")
+        continueFromLocalOnly()
         waitFor("Bạn hay trả bằng ngân hàng nào?")
         compose.onNodeWithContentDescription("Sử dụng VietinBank").performClick()
 
         compose.onNodeWithContentDescription("Quay lại").performClick()
-        waitFor("Dùng không cần đăng nhập")
-        tap("Dùng không cần đăng nhập")
+        continueFromLocalOnly()
         waitFor("Bạn hay trả bằng ngân hàng nào?")
 
         // Bản nháp còn nguyên: VietinBank đang bật nên có nhãn Mặc định.
@@ -167,6 +203,12 @@ class OnboardingFlowTest {
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+
+    /** Màn A13 nằm giữa Chào mừng và Chọn ngân hàng. */
+    private fun continueFromLocalOnly() {
+        waitFor("Sổ chỉ nằm trên máy này")
+        tap("Tiếp tục không đăng nhập")
+    }
 
     private fun waitFor(text: String) {
         compose.waitUntil(7_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }

@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,17 +31,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
+import com.khonsaving.core.ui.component.KhonBanner
+import com.khonsaving.core.ui.component.KhonBannerTone
 import com.khonsaving.core.ui.component.KhonButton
 import com.khonsaving.core.ui.component.KhonButtonStyle
 import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonHeader
 import com.khonsaving.core.ui.component.KhonHeaderIconAction
 import com.khonsaving.core.ui.component.KhonHeaderTextAction
+import com.khonsaving.core.ui.component.KhonIcon
+import com.khonsaving.core.ui.component.KhonListRow
 import com.khonsaving.core.ui.component.KhonLogo
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
@@ -103,6 +111,71 @@ internal fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onStart:
             )
         }
     }
+}
+
+/**
+ * A13: nói rõ sổ chỉ nằm trên máy này trước khi đi tiếp. Tạo tài khoản và khôi phục từ tệp thuộc Phase sau
+ * nên chỉ báo lại; "Tiếp tục không đăng nhập" đi tới chọn ngân hàng.
+ */
+@Composable
+internal fun LocalOnlyScreen(onBack: () -> Unit, onContinue: () -> Unit, onRegister: () -> Unit, onRestore: () -> Unit) {
+    val colors = LocalKhonColors.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        KhonHeader(
+            label = stringResource(R.string.local_title),
+            leftIcon = KhonHeaderIconAction(KhonGlyph.Back, stringResource(R.string.navigation_back), onBack),
+        )
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            KhonLogo(null, Modifier.size(56.dp))
+            KhonText(stringResource(R.string.local_heading), style = KhonType.TitleL)
+            KhonText(stringResource(R.string.local_subheading), style = KhonType.BodyL, tone = KhonTextTone.Secondary)
+            Surface(
+                Modifier.fillMaxWidth(),
+                color = colors.surface,
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = 3.dp,
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    LocalPoint(KhonGlyph.Shield, R.string.local_point_private_title, R.string.local_point_private_body)
+                    LocalPoint(KhonGlyph.Warning, R.string.local_point_loss_title, R.string.local_point_loss_body)
+                    LocalPoint(KhonGlyph.Upload, R.string.local_point_backup_title, R.string.local_point_backup_body)
+                }
+            }
+            KhonBanner(stringResource(R.string.local_note), KhonBannerTone.Info)
+        }
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            KhonButton(stringResource(R.string.local_continue), onContinue, Modifier.fillMaxWidth())
+            KhonButton(
+                stringResource(R.string.welcome_register),
+                onRegister,
+                Modifier.fillMaxWidth(),
+                style = KhonButtonStyle.Outline,
+            )
+            KhonText(
+                stringResource(R.string.local_restore),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onRestore)
+                    .wrapContentHeight(Alignment.CenterVertically),
+                style = KhonType.LabelL,
+                tone = KhonTextTone.Brand,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LocalPoint(glyph: KhonGlyph, @StringRes title: Int, @StringRes body: Int) {
+    KhonListRow(
+        title = stringResource(title),
+        subtitle = stringResource(body),
+        icon = { KhonIcon(glyph, null, tint = LocalKhonColors.current.primary, size = 20.dp) },
+    )
 }
 
 /** Ba màn giới thiệu I01 đến I03: vuốt hoặc bấm Tiếp tục; Bỏ qua nhảy tới màn chào mừng. */
