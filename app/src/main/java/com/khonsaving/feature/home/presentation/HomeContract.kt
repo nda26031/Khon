@@ -20,7 +20,7 @@ internal data class HomeState(
     val failed: Boolean = false,
     /** Đúng khi chưa có lần phát dữ liệu đầu tiên; màn hiện skeleton thay cho số 0. */
     val loading: Boolean = true,
-    /** Số khoản đang chờ xác nhận; chưa có nguồn dữ liệu nên luôn bằng 0 cho tới khi làm F06. */
+    /** Số khoản đang chờ xác nhận, lấy từ cùng truy vấn với tổng quan để số liệu nhất quán. */
     val pendingCount: Int = 0,
 )
 

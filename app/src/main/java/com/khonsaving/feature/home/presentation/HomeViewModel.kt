@@ -38,7 +38,7 @@ internal class HomeViewModel @Inject constructor(
             observeLedgerOverview(today, month)
                 .map { result ->
                     result.fold(
-                        onSuccess = { HomeState(dateMillis, it, period, loading = false) },
+                        onSuccess = { HomeState(dateMillis, it, period, loading = false, pendingCount = it.pendingCount) },
                         onFailure = { HomeState(dateMillis, period = period, failed = true, loading = false) },
                     )
                 }
