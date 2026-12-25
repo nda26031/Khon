@@ -53,9 +53,9 @@ internal class HistoryRepositoryImpl(
         token.takeIf { dao.deleteHistoryRecord(id, it) == 1 }
     } }
 
-    override suspend fun undoDelete(id: String, deletionToken: Long): AppResult<Unit> = safeCall {
-        dao.restoreHistoryRecord(id, deletionToken, maxOf(clock(), deletionToken + 1))
-        Unit
+    // Chỉ khôi phục được khi khoản vẫn đúng mã xoá; 0 dòng nghĩa là khoản đã đổi nên báo `false`.
+    override suspend fun undoDelete(id: String, deletionToken: Long): AppResult<Boolean> = safeCall {
+        dao.restoreHistoryRecord(id, deletionToken, maxOf(clock(), deletionToken + 1)) == 1
     }
 }
 

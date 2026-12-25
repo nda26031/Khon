@@ -132,8 +132,11 @@ internal fun EntryCategorySheet(
                 Column {
                     KhonTextField(
                         name, { name = it }, stringResource(R.string.entry_category_name),
-                        errorMessage = if (state.error == EntryError.CategoryName)
-                            stringResource(R.string.entry_error_category_name) else null,
+                        errorMessage = when (state.error) {
+                            EntryError.CategoryName -> stringResource(R.string.entry_error_category_name)
+                            EntryError.CategoryDuplicate -> stringResource(R.string.entry_error_category_duplicate)
+                            else -> null
+                        },
                     )
                     if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
                 }

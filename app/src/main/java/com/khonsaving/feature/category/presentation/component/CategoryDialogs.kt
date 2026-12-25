@@ -25,6 +25,7 @@ import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.ledger.model.MAX_CATEGORY_LENGTH
 import com.khonsaving.feature.category.presentation.CategoryIntent
+import com.khonsaving.feature.category.presentation.CategoryNameError
 import com.khonsaving.feature.category.presentation.CategoryState
 
 /** Hộp thoại thêm mới hoặc đổi tên; dùng lại nhãn và quy tắc tên của màn Ghi khoản. */
@@ -44,7 +45,11 @@ internal fun CategoryNameDialog(state: CategoryState, onIntent: (CategoryIntent)
             Column {
                 KhonTextField(
                     editor.name, { onIntent(CategoryIntent.ChangeName(it)) }, stringResource(R.string.entry_category_name),
-                    errorMessage = if (editor.nameInvalid) stringResource(R.string.category_error_name) else null,
+                    errorMessage = when (editor.nameError) {
+                        CategoryNameError.Invalid -> stringResource(R.string.category_error_name)
+                        CategoryNameError.Duplicate -> stringResource(R.string.category_error_duplicate)
+                        null -> null
+                    },
                 )
                 editor.failure?.let { KhonInlineError(stringResource(it.messageRes())) }
             }

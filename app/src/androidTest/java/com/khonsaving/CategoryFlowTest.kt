@@ -49,6 +49,8 @@ class CategoryFlowTest {
         tap("Ẩn danh mục")
         waitFor("Đang ẩn")
         waitFor("Đang ẩn · Chưa dùng")
+        // Chờ bảng thao tác đóng hẳn: lớp mờ của nó đang đóng sẽ nuốt cú chạm vào nút Quay lại.
+        waitGone("Ẩn danh mục")
         // Danh mục ẩn không được gợi ý khi ghi khoản mới.
         compose.onNodeWithContentDescription("Quay lại").performClick()
         // Chờ rời hẳn màn Danh mục: chip "Chi" của màn đó cùng nhãn với nút Chi ở Trang chủ.

@@ -15,7 +15,8 @@ internal interface HistoryRepository {
 
     /** Trả mã xoá để hoàn tác, hoặc `null` khi khoản không còn để xoá. */
     suspend fun delete(id: String): AppResult<Long?>
-    suspend fun undoDelete(id: String, deletionToken: Long): AppResult<Unit>
+    /** `true` khi đã khôi phục; `false` khi khoản đã thay đổi sau lúc xoá (mã xoá không còn khớp). */
+    suspend fun undoDelete(id: String, deletionToken: Long): AppResult<Boolean>
 }
 
 internal enum class HistoryUpdate { Saved, InvalidFields, InvalidCategory, Changed }

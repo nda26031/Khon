@@ -4,10 +4,12 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
+import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ManualEntry
+import com.khonsaving.domain.ledger.repository.AddCategoryResult
 import com.khonsaving.domain.ledger.repository.KeepDraftResult
 import com.khonsaving.domain.ledger.repository.LedgerRepository
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
@@ -80,6 +82,34 @@ class LedgerRepositoryTest {
         assertEquals(PostResult.Discarded, entryRepository.post(newExpense).ok())
         assertEquals(PostResult.InvalidCategory, entryRepository.post(expense("wrong-category").copy(categoryId = "income-other")).ok())
         assertTrue(ledger.recent(10).first().ok().isEmpty())
+    }
+
+    @Test
+    fun undoWithAStaleDeletionTokenIsRejectedInsteadOfReportingSuccess() = runBlocking {
+        entryRepository.seedCategories()
+        entryRepository.post(expense("gone")).ok()
+        val history = HistoryRepositoryImpl(database) { 1_770_000_000_000L }
+
+        val token = requireNotNull(history.delete("gone").ok())
+        assertTrue(history.undoDelete("gone", token).ok())
+        // Khoản đã được khôi phục; dùng lại mã cũ không còn khôi phục được gì nên phải báo `false`.
+        assertEquals(false, history.undoDelete("gone", token).ok())
+        // Xoá lần nữa tạo mã mới; mã cũ vẫn bị từ chối, mã mới thì dùng được.
+        val second = requireNotNull(history.delete("gone").ok())
+        assertEquals(false, history.undoDelete("gone", token).ok())
+        assertTrue(history.undoDelete("gone", second).ok())
+    }
+
+    @Test
+    fun addingACategoryDistinguishesAnInvalidNameFromADuplicate() = runBlocking {
+        entryRepository.seedCategories()
+        assertEquals(AddCategoryResult.InvalidName, entryRepository.addCategory(EntryKind.EXPENSE, "   ").ok())
+        assertEquals(AddCategoryResult.InvalidName, entryRepository.addCategory(EntryKind.EXPENSE, "a".repeat(31)).ok())
+        val added = entryRepository.addCategory(EntryKind.EXPENSE, "Thú cưng").ok()
+        assertTrue(added is AddCategoryResult.Added)
+        assertEquals(AddCategoryResult.Duplicate, entryRepository.addCategory(EntryKind.EXPENSE, "thú cưng").ok())
+        // Cùng tên ở loại Thu là danh mục khác nên thêm được.
+        assertTrue(entryRepository.addCategory(EntryKind.INCOME, "Thú cưng").ok() is AddCategoryResult.Added)
     }
 
     private fun expense(id: String) =

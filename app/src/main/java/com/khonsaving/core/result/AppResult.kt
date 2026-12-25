@@ -42,7 +42,7 @@ internal fun <T> AppResult<T>.errorOrNull(): AppError? = (this as? AppResult.Fai
  * luôn được ném lại để không làm hỏng cơ chế huỷ.
  */
 internal suspend inline fun <T> safeCall(
-    mapError: (Throwable) -> AppError = Throwable::toAppError,
+    mapError: (Throwable) -> AppError = Throwable::toLocalError,
     block: () -> T,
 ): AppResult<T> = try {
     AppResult.Success(block())
@@ -54,6 +54,6 @@ internal suspend inline fun <T> safeCall(
 
 /** Bọc từng phần tử thành công và đổi lỗi của luồng thành một [AppResult.Failure] rồi kết thúc luồng. */
 internal fun <T> Flow<T>.asResult(
-    mapError: (Throwable) -> AppError = Throwable::toAppError,
+    mapError: (Throwable) -> AppError = Throwable::toLocalError,
 ): Flow<AppResult<T>> = map<T, AppResult<T>> { AppResult.Success(it) }
     .catch { emit(AppResult.Failure(mapError(it))) }

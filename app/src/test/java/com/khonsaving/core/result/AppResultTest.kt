@@ -20,12 +20,20 @@ class AppResultTest {
     }
 
     @Test
-    fun safeCallMapsIoFailureToNetworkAndOtherFailuresToUnknown() = runBlocking {
-        val io = IOException("offline")
-        assertEquals(AppResult.Failure(AppError.Network(io)), safeCall<Int> { throw io })
+    fun localSourcesTreatIoFailuresAsStorageNotNetwork() = runBlocking {
+        // Lỗi đọc tệp cục bộ (ví dụ tệp sao lưu hỏng) không được báo là mất mạng.
+        val io = IOException("không đọc được tệp")
+        assertEquals(AppResult.Failure(AppError.Storage(io)), safeCall<Int> { throw io })
 
         val other = IllegalStateException("boom")
         assertEquals(AppResult.Failure(AppError.Unknown(other)), safeCall<Int> { throw other })
+    }
+
+    @Test
+    fun remoteSourcesTreatIoFailuresAsNetwork() = runBlocking {
+        val io = IOException("offline")
+        assertEquals(AppResult.Failure(AppError.Network(io)), safeCall(mapError = Throwable::toRemoteError) { throw io })
+        assertEquals(AppError.Unknown(IllegalStateException("x")).javaClass, IllegalStateException("x").toRemoteError().javaClass)
     }
 
     @Test
@@ -60,7 +68,7 @@ class AppResultTest {
         }.asResult().toList()
 
         assertEquals(
-            listOf(AppResult.Success(1), AppResult.Success(2), AppResult.Failure(AppError.Network(failure))),
+            listOf(AppResult.Success(1), AppResult.Success(2), AppResult.Failure(AppError.Storage(failure))),
             results,
         )
     }
@@ -88,7 +96,7 @@ class AppResultTest {
     @Test
     fun errorsKeepTheirCauseForDiagnosticsButNotForTheUser() {
         val cause = IOException("x")
-        assertSame(cause, cause.toAppError().cause)
+        assertSame(cause, cause.toLocalError().cause)
         assertTrue(AppError.Unauthenticated.cause == null && AppError.Permission.cause == null)
     }
 }

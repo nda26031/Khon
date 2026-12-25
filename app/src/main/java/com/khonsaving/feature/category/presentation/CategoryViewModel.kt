@@ -42,7 +42,7 @@ internal class CategoryViewModel @Inject constructor(
                 copy(editor = CategoryEditor(intent.id, category(intent.id)?.name.orEmpty()), selectedId = null)
             }
             is CategoryIntent.ChangeName -> setState {
-                copy(editor = editor?.copy(name = intent.name, nameInvalid = false, failure = null))
+                copy(editor = editor?.copy(name = intent.name, nameError = null, failure = null))
             }
             CategoryIntent.DismissEditor -> if (!state.value.busy) setState { copy(editor = null) }
             CategoryIntent.ConfirmEditor -> confirmEditor()
@@ -74,9 +74,12 @@ internal class CategoryViewModel @Inject constructor(
             setState {
                 result.fold(
                     onSuccess = { outcome ->
-                        // Trùng tên, tên sai hoặc danh mục đã biến mất đều báo chung ở ô nhập tên.
                         if (outcome == CategoryResult.Done) copy(editor = null, busy = false)
-                        else copy(editor = this.editor?.copy(nameInvalid = true), busy = false)
+                        else {
+                            // Tên trùng báo riêng; tên sai hoặc danh mục đã biến mất dùng thông báo về độ dài tên.
+                            val reason = if (outcome == CategoryResult.Duplicate) CategoryNameError.Duplicate else CategoryNameError.Invalid
+                            copy(editor = this.editor?.copy(nameError = reason), busy = false)
+                        }
                     },
                     onFailure = { copy(editor = this.editor?.copy(failure = it), busy = false) },
                 )

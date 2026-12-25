@@ -33,7 +33,7 @@ internal class HistoryDetailViewModel @Inject constructor(
                     viewModelScope.launch { sendEffect(HistoryDetailEffect.Edit(id, record.transaction.kind)) }
                 }
             }
-            HistoryDetailIntent.RequestDelete -> if (!state.value.busy) setState { copy(confirmDelete = true) }
+            HistoryDetailIntent.RequestDelete -> if (!state.value.busy) setState { copy(confirmDelete = true, undoRejected = false) }
             HistoryDetailIntent.CancelDelete -> if (!state.value.busy) setState { copy(confirmDelete = false) }
             HistoryDetailIntent.Delete -> operation {
                 repository.delete(id).map { token ->
@@ -44,10 +44,15 @@ internal class HistoryDetailViewModel @Inject constructor(
             HistoryDetailIntent.Undo -> {
                 val token = state.value.deletionToken ?: return
                 operation {
-                    repository.undoDelete(id, token).map {
+                    repository.undoDelete(id, token).map { restored ->
                         savedState["history.deletionToken"] = null
-                        setState { copy(deletionToken = null) }
-                        sendEffect(HistoryDetailEffect.Close)
+                        if (restored) {
+                            setState { copy(deletionToken = null) }
+                            sendEffect(HistoryDetailEffect.Close)
+                        } else {
+                            // Không còn khôi phục được: bỏ mã cũ và để luồng quan sát hiện đúng trạng thái thật.
+                            setState { copy(deletionToken = null, undoRejected = true) }
+                        }
                     }
                 }
             }

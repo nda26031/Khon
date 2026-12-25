@@ -13,6 +13,7 @@ import com.khonsaving.domain.ledger.model.defaultCategoryId
 import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.model.ledgerDate
 import com.khonsaving.domain.ledger.model.minuteOfDay
+import com.khonsaving.domain.ledger.repository.AddCategoryResult
 import com.khonsaving.domain.ledger.repository.KeepDraftResult
 import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.repository.HistoryRepository
@@ -53,7 +54,7 @@ internal class EntryViewModel @Inject constructor(
             EntryIntent.Backspace -> change { it.copy(amountVnd = it.amountVnd / 10) }
             EntryIntent.OpenCategories -> updatePresentation { copy(showCategories = true) }
             EntryIntent.DismissCategories -> updatePresentation {
-                copy(showCategories = false, error = error.takeUnless { it == EntryError.CategoryName })
+                copy(showCategories = false, error = error.takeUnless { it == EntryError.CategoryName || it == EntryError.CategoryDuplicate })
             }
             is EntryIntent.ChooseCategory -> {
                 change { it.copy(categoryId = intent.id) }
@@ -187,13 +188,15 @@ internal class EntryViewModel @Inject constructor(
 
     private fun addCategory(name: String) {
         runStorage {
-            val category = ledger.addCategory(state.value.entry.kind, name).getOrElse { return@runStorage fail(it) }
-            if (category == null) setState { copy(error = EntryError.CategoryName) }
-            else {
-                setState {
-                    copy(entry = entry.copy(categoryId = category.id), dirty = true, showCategories = false)
+            when (val result = ledger.addCategory(state.value.entry.kind, name).getOrElse { return@runStorage fail(it) }) {
+                is AddCategoryResult.Added -> {
+                    setState {
+                        copy(entry = entry.copy(categoryId = result.category.id), dirty = true, showCategories = false)
+                    }
+                    remember()
                 }
-                remember()
+                AddCategoryResult.InvalidName -> setState { copy(error = EntryError.CategoryName) }
+                AddCategoryResult.Duplicate -> setState { copy(error = EntryError.CategoryDuplicate) }
             }
         }
     }

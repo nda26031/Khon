@@ -32,11 +32,22 @@ internal sealed interface AppError {
 }
 
 /**
- * Đổi ngoại lệ thành [AppError]. Mỗi nguồn dữ liệu mới (Firebase, HTTP) thêm nhánh của mình ở đây
- * hoặc truyền bộ đổi riêng vào `safeCall` và `asResult`.
+ * Đổi ngoại lệ của nguồn cục bộ (Room, tệp trên máy) thành [AppError]. Ngoại lệ I/O ở đây là lỗi đọc
+ * ghi tệp, không phải lỗi mạng, nên cũng là lỗi lưu trữ. Đây là bộ đổi mặc định vì mọi nguồn hiện có
+ * đều cục bộ.
  */
-internal fun Throwable.toAppError(): AppError = when (this) {
-    is SQLException -> AppError.Storage(this)
+internal fun Throwable.toLocalError(): AppError = when (this) {
+    is SQLException, is IOException -> AppError.Storage(this)
+    else -> AppError.Unknown(this)
+}
+
+/**
+ * Đổi ngoại lệ của nguồn từ xa (HTTP, Firebase) thành [AppError]. Truyền hàm này vào `safeCall` và
+ * `asResult` ở repository dùng mạng; nguồn nào cần phân loại riêng (hết hạn đăng nhập, thiếu quyền)
+ * thêm nhánh của mình vào đây hoặc viết bộ đổi riêng.
+ */
+internal fun Throwable.toRemoteError(): AppError = when (this) {
     is IOException -> AppError.Network(this)
+    is SQLException -> AppError.Storage(this)
     else -> AppError.Unknown(this)
 }

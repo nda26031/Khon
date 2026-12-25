@@ -18,6 +18,7 @@ import com.khonsaving.domain.ledger.model.ManualEntry
 import com.khonsaving.domain.ledger.model.hasValidFields
 import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.model.ledgerDate
+import com.khonsaving.domain.ledger.repository.AddCategoryResult
 import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.repository.KeepDraftResult
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
@@ -85,11 +86,12 @@ internal class ManualEntryRepositoryImpl(
         }
     }
 
-    // Trả null khi tên sai hoặc đã trùng (lỗi nghiệp vụ); lỗi lưu trữ nằm ở nhánh Failure.
-    override suspend fun addCategory(kind: EntryKind, input: String): AppResult<EntryCategory?> = safeCall {
-        val name = validCategoryName(input) ?: return@safeCall null
+    // Tên sai và tên trùng là kết quả nghiệp vụ riêng; lỗi lưu trữ nằm ở nhánh Failure.
+    override suspend fun addCategory(kind: EntryKind, input: String): AppResult<AddCategoryResult> = safeCall {
+        val name = validCategoryName(input) ?: return@safeCall AddCategoryResult.InvalidName
         val category = newCategory(kind, name, clock())
-        category.takeUnless { dao.insertCategory(it) == -1L }?.toEntryCategory()
+        if (dao.insertCategory(category) == -1L) AddCategoryResult.Duplicate
+        else AddCategoryResult.Added(category.toEntryCategory())
     }
 
     override suspend fun existingResult(id: String): AppResult<PostResult?> = safeCall { existing(id) }

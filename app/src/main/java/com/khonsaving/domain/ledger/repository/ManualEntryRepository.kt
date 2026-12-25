@@ -31,16 +31,23 @@ internal sealed interface PostResult {
 
 internal enum class KeepDraftResult { Kept, Occupied, Closed }
 
+/** Kết quả thêm danh mục từ màn Ghi khoản; tách rõ để báo đúng điều người dùng cần sửa. */
+internal sealed interface AddCategoryResult {
+    data class Added(val category: EntryCategory) : AddCategoryResult
+    data object InvalidName : AddCategoryResult
+    data object Duplicate : AddCategoryResult
+}
+
 internal interface ManualEntryRepository {
     val categories: Flow<AppResult<List<EntryCategory>>>
 
-    // AppResult.Failure là lỗi hạ tầng; kết quả nghiệp vụ (PostResult, KeepDraftResult, null khi tên sai hoặc trùng) nằm trong giá trị thành công.
+    // AppResult.Failure là lỗi hạ tầng; kết quả nghiệp vụ (PostResult, KeepDraftResult, AddCategoryResult) nằm trong giá trị thành công.
     suspend fun seedCategories(): AppResult<Unit>
     suspend fun currentDraft(kind: EntryKind): AppResult<String?>
     suspend fun loadDraft(id: String): AppResult<ManualEntry?>
     suspend fun keepDraft(entry: ManualEntry, replace: Boolean): AppResult<KeepDraftResult>
     suspend fun discardDraft(id: String): AppResult<Unit>
-    suspend fun addCategory(kind: EntryKind, input: String): AppResult<EntryCategory?>
+    suspend fun addCategory(kind: EntryKind, input: String): AppResult<AddCategoryResult>
     suspend fun existingResult(id: String): AppResult<PostResult?>
     suspend fun post(entry: ManualEntry): AppResult<PostResult>
     suspend fun undo(id: String): AppResult<Unit>
