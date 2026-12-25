@@ -5,8 +5,6 @@
    Xem https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Sổ và lựa chọn ngân hàng nằm ngoài sao lưu tự động, nên cờ đã xem giới thiệu cũng không được khôi phục riêng. -->
+    <exclude domain="sharedpref" path="khon_onboarding.xml" />
 </full-backup-content>

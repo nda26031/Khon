@@ -14,6 +14,7 @@ import androidx.room.Room
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.khonsaving.core.di.LedgerDatabaseFile
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
@@ -24,7 +25,6 @@ import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.model.ledgerDate
 import com.khonsaving.domain.ledger.model.minuteOfDay
 import com.khonsaving.domain.ledger.repository.PostResult
-import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -38,7 +38,11 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ReportScreenTest {
-    @get:Rule
+    // Cờ giới thiệu phải có trước khi Activity khởi chạy, nên quy tắc này chạy trước.
+    @get:Rule(order = 0)
+    val onboarding = OnboardingRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
     private lateinit var database: LedgerDatabase
     private val expenseId = UUID.randomUUID().toString()
@@ -47,7 +51,7 @@ class ReportScreenTest {
     @Before
     fun seed() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        database = Room.databaseBuilder(context, LedgerDatabase::class.java, File(context.noBackupFilesDir, "khon-ledger.db").absolutePath).build()
+        database = Room.databaseBuilder(context, LedgerDatabase::class.java, LedgerDatabaseFile.path(context)).build()
         val manual = ManualEntryRepositoryImpl(database)
         manual.seedCategories()
         val today = ledgerCalendar()

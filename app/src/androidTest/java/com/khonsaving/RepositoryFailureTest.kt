@@ -7,12 +7,14 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.khonsaving.core.result.AppResult
+import com.khonsaving.data.bank.repository.PaymentAppRepositoryImpl
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.repository.CategoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.data.ledger.repository.ReportRepositoryImpl
+import com.khonsaving.domain.bank.model.PaymentAppSettings
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.ManualEntry
 import kotlinx.coroutines.flow.first
@@ -81,6 +83,12 @@ class RepositoryFailureTest {
     }
 
     @Test
+    fun paymentAppCallsReturnFailure() = runBlocking {
+        val repository = PaymentAppRepositoryImpl(database)
+        assertTrue(repository.save(PaymentAppSettings()) is AppResult.Failure)
+    }
+
+    @Test
     fun observedFlowsEmitAFailureInsteadOfThrowing() = runBlocking {
         assertTrue(HistoryRepositoryImpl(database).records().first() is AppResult.Failure)
         assertTrue(HistoryRepositoryImpl(database).categories().first() is AppResult.Failure)
@@ -90,5 +98,6 @@ class RepositoryFailureTest {
         assertTrue(ReportRepositoryImpl(database).records("2025-01-01", "2025-02-01").first() is AppResult.Failure)
         assertTrue(ManualEntryRepositoryImpl(database).categories.first() is AppResult.Failure)
         assertTrue(CategoryRepositoryImpl(database).categories.first() is AppResult.Failure)
+        assertTrue(PaymentAppRepositoryImpl(database).observe().first() is AppResult.Failure)
     }
 }

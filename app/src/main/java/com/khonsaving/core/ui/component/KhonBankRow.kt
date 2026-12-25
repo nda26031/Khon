@@ -1,6 +1,9 @@
 package com.khonsaving.core.ui.component
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,10 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +40,7 @@ internal fun KhonBankRow(
     openAppOnly: Boolean = false,
     isDefault: Boolean = false,
     onMakeDefault: (() -> Unit)? = null,
+    @DrawableRes logo: Int? = null,
 ) {
     val colors = LocalKhonColors.current
     Row(
@@ -58,11 +66,22 @@ internal fun KhonBankRow(
             horizontalArrangement = Arrangement.spacedBy(KhonSpacing.Medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(44.dp).background(colors.soft, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                KhonText(initials, tone = KhonTextTone.Brand, style = KhonType.LabelS, maxLines = 1)
+            if (logo != null) {
+                // Logo tròn đã có nền riêng; viền mảnh giữ rõ hình tròn với logo nền trắng (Techcombank, ACB, VietinBank).
+                Image(
+                    painterResource(logo),
+                    // Tên ngân hàng đã có ngay bên cạnh nên ảnh chỉ là trang trí.
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp).clip(CircleShape).border(1.dp, colors.border, CircleShape),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Box(
+                    Modifier.size(44.dp).background(colors.soft, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KhonText(initials, tone = KhonTextTone.Brand, style = KhonType.LabelS, maxLines = 1)
+                }
             }
             Column(Modifier.weight(1f)) {
                 KhonText(name, tone = KhonTextTone.Primary, style = KhonType.BodyL, maxLines = 2, overflow = TextOverflow.Ellipsis)
