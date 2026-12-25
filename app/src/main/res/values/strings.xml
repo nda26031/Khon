@@ -245,8 +245,11 @@
 
     <!-- F02: chào mừng và giới thiệu -->
     <string name="welcome_brand">Khôn.</string>
-    <string name="welcome_tagline">Sổ chi tiêu nằm ngay trong máy bạn.</string>
+    <string name="welcome_tagline">Sổ chi tiêu nằm ngay\ntrong máy bạn.</string>
+    <string name="welcome_login">Đăng nhập</string>
+    <string name="welcome_register">Tạo tài khoản</string>
     <string name="welcome_start">Dùng không cần đăng nhập</string>
+    <string name="welcome_accounts_later">Tài khoản sẽ có ở bản sau. Bạn vẫn dùng được ngay không cần đăng nhập.</string>
     <string name="onboarding_skip">Bỏ qua</string>
     <string name="onboarding_next">Tiếp tục</string>
     <string name="onboarding_begin">Bắt đầu</string>

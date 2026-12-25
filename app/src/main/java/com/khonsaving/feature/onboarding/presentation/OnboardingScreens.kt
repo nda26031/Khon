@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,6 +39,7 @@ import com.khonsaving.core.ui.component.KhonGlyph
 import com.khonsaving.core.ui.component.KhonHeader
 import com.khonsaving.core.ui.component.KhonHeaderIconAction
 import com.khonsaving.core.ui.component.KhonHeaderTextAction
+import com.khonsaving.core.ui.component.KhonLogo
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.theme.KhonType
@@ -61,41 +61,51 @@ internal val introPages = listOf(
     IntroPage(R.drawable.intro_report, R.string.intro_report_title, R.string.intro_report_body),
 )
 
-/** Màn 01. Bản Phase 1 bỏ Đăng nhập và Tạo tài khoản, chỉ còn lối dùng ngay không cần tài khoản. */
+/**
+ * Màn 01, đứng sau ba màn giới thiệu. Logo và tên app nằm giữa phía trên, ba nút ở chân màn.
+ * Đăng nhập và Tạo tài khoản thuộc Phase sau nên chỉ báo lại; lối dùng ngay đi tiếp tới chọn ngân hàng.
+ */
 @Composable
-internal fun WelcomeScreen(onStart: () -> Unit) {
-    val colors = LocalKhonColors.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Box(
-            Modifier
-                .weight(1f)
-                .padding(top = 8.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(colors.hero, colors.heroEnd)))
-                .padding(28.dp),
-            contentAlignment = Alignment.BottomStart,
+internal fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onStart: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp),verticalArrangement = Arrangement.Center) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(top = 72.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Image(painterResource(R.drawable.ic_khon_logo_on_hero), contentDescription = null, Modifier.size(72.dp))
-                KhonText(stringResource(R.string.welcome_brand), style = KhonType.DisplayXL, tone = KhonTextTone.OnHero)
-                KhonText(
-                    stringResource(R.string.welcome_tagline),
-                    style = KhonType.TitleM,
-                    tone = KhonTextTone.Inherit,
-                    color = Color(0xFFD5EFE5),
-                )
-            }
+            KhonLogo(null, Modifier.size(72.dp))
+            KhonText(
+                stringResource(R.string.welcome_brand),
+                style = KhonType.DisplayXL,
+                tone = KhonTextTone.Primary,
+                textAlign = TextAlign.Center,
+            )
+            KhonText(
+                stringResource(R.string.welcome_tagline),
+                style = KhonType.TitleM,
+                tone = KhonTextTone.Secondary,
+                textAlign = TextAlign.Center,
+            )
         }
-        KhonButton(
-            stringResource(R.string.welcome_start),
-            onStart,
-            Modifier.fillMaxWidth().padding(vertical = 16.dp),
-        )
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            KhonButton(stringResource(R.string.welcome_login), onLogin, Modifier.fillMaxWidth())
+            KhonButton(
+                stringResource(R.string.welcome_register),
+                onRegister,
+                Modifier.fillMaxWidth(),
+                style = KhonButtonStyle.Outline,
+            )
+            KhonButton(
+                stringResource(R.string.welcome_start),
+                onStart,
+                Modifier.fillMaxWidth(),
+                style = KhonButtonStyle.Secondary,
+            )
+        }
     }
 }
 
-/** Ba màn giới thiệu I01 đến I03: vuốt hoặc bấm Tiếp tục; Bỏ qua nhảy thẳng tới chọn ngân hàng. */
+/** Ba màn giới thiệu I01 đến I03: vuốt hoặc bấm Tiếp tục; Bỏ qua nhảy tới màn chào mừng. */
 @Composable
 internal fun IntroScreen(
     pager: PagerState,

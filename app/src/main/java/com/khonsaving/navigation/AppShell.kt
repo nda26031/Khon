@@ -2,6 +2,16 @@ package com.khonsaving.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -19,7 +29,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -87,9 +100,6 @@ internal fun AppShell() {
     val selectedTab = MainTab.entries.firstOrNull {
         currentDestination?.hasRoute(it.route::class) == true
     } ?: MainTab.Report.takeIf { currentDestination?.hasRoute(ReportCalendarDestination::class) == true }
-    // Giới thiệu dùng toàn bộ chiều ngang theo Figma, nên không áp lề chung của các màn khác.
-    val fullBleed = currentDestination?.hasRoute(OnboardingDestination::class) == true ||
-        (currentDestination == null && startDestination == OnboardingDestination)
 
     Scaffold(
         containerColor = LocalKhonColors.current.page,
@@ -120,30 +130,30 @@ internal fun AppShell() {
             startDestination = startDestination,
             modifier = Modifier
                 .padding(padding)
-                .consumeWindowInsets(padding)
-                .then(
-                    if (fullBleed) Modifier else Modifier.padding(
-                        start = KhonSpacing.Large,
-                        top = KhonSpacing.Medium,
-                        end = KhonSpacing.Large,
-                    ),
-                ),
+                .consumeWindowInsets(padding),
+            enterTransition = { enterFor() },
+            exitTransition = { exitFor() },
+            popEnterTransition = { popEnterFor() },
+            popExitTransition = { popExitFor() },
         ) {
+            // Giới thiệu dùng toàn bộ chiều ngang theo Figma, nên không áp lề chung của các màn khác.
             composable<OnboardingDestination> {
-                OnboardingContent(
-                    finish = {
-                        controller.navigate(HomeRoute) {
-                            popUpTo(OnboardingDestination) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    messages = messages,
-                )
+                Box(Modifier.fillMaxSize().background(LocalKhonColors.current.page)) {
+                    OnboardingContent(
+                        finish = {
+                            controller.navigate(HomeRoute) {
+                                popUpTo(OnboardingDestination) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
+                        messages = messages,
+                    )
+                }
             }
-            composable<BankSettingsDestination> {
+            padded<BankSettingsDestination> {
                 BankSettingsContent(close = { controller.popBackStack() }, messages = messages)
             }
-            composable<HomeRoute> {
+            padded<HomeRoute> {
                 HomeContent(
                     openEntry = { kind -> controller.navigate(EntryRoute(kind.name)) { launchSingleTop = true } },
                     openHistory = {
@@ -160,46 +170,46 @@ internal fun AppShell() {
                     openCategories = { controller.navigate(CategoriesDestination) { launchSingleTop = true } },
                 )
             }
-            composable<CategoriesDestination> {
+            padded<CategoriesDestination> {
                 CategoryContent(close = { controller.popBackStack() }, messages = messages)
             }
-            composable<EntryRoute> {
+            padded<EntryRoute> {
                 EntryContent(close = { undone ->
                     controller.popBackStack()
                     if (undone) scope.launch { messages.show(undoneMessage, KhonToastTone.Success) }
                 })
             }
-            composable<ReportRoute> {
+            padded<ReportRoute> {
                 ReportContent(
                     openCalendar = { controller.navigate(ReportCalendarDestination) { launchSingleTop = true } },
                     openEntry = { kind -> controller.navigate(EntryRoute(kind.name)) { launchSingleTop = true } },
                 )
             }
-            composable<ReportCalendarDestination> {
+            padded<ReportCalendarDestination> {
                 ReportCalendarContent(
                     close = { controller.popBackStack() },
                     openRecord = { id -> controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true } },
                 )
             }
-            composable<HistoryRoute> {
+            padded<HistoryRoute> {
                 HistoryContent(openRecord = { id ->
                     controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true }
                 })
             }
-            composable<HistoryDetailDestination> {
+            padded<HistoryDetailDestination> {
                 HistoryDetailContent(
                     close = { controller.popBackStack() },
                     edit = { id, kind -> controller.navigate(EditEntryDestination(id, kind.name)) { launchSingleTop = true } },
                     messages = messages,
                 )
             }
-            composable<EditEntryDestination> {
+            padded<EditEntryDestination> {
                 EntryContent(close = { controller.popBackStack() })
             }
-            composable<SettingsRoute> {
+            padded<SettingsRoute> {
                 SettingsScreen(openBanks = { controller.navigate(BankSettingsDestination) { launchSingleTop = true } })
             }
-            composable<ScanRoute> {
+            padded<ScanRoute> {
                 Box(Modifier.fillMaxSize()) {
                     DestinationPlaceholder(R.string.destination_scan)
                     TextButton(onClick = { controller.popBackStack() }) {
@@ -219,5 +229,97 @@ private fun DestinationPlaceholder(@StringRes title: Int) {
             style = KhonType.TitleL,
             tone = KhonTextTone.Primary,
         )
+    }
+}
+
+/** Thời gian trượt giữa hai màn. */
+private const val SlideMillis = 320
+
+private fun <T> slideSpec() = tween<T>(durationMillis = SlideMillis, easing = FastOutSlowInEasing)
+
+/** Mỗi màn tự áp lề chung và nền trang, để lề trượt cùng nội dung và màn trên che kín màn dưới. */
+private inline fun <reified T : Any> NavGraphBuilder.padded(
+    noinline content: @Composable (NavBackStackEntry) -> Unit,
+) = composable<T> { entry ->
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(LocalKhonColors.current.page)
+            .padding(start = KhonSpacing.Large, top = KhonSpacing.Medium, end = KhonSpacing.Large),
+    ) { content(entry) }
+}
+
+/** Kiểu chuyển theo loại màn: đổi tab trượt ngang theo thứ tự tab, màn con đẩy từ phải, màn ghi khoản trồi từ dưới. */
+private enum class Motion { Tab, Push, Modal }
+
+private fun NavDestination?.motion(): Motion = when {
+    this == null -> Motion.Push
+    MainTab.entries.any { hasRoute(it.route::class) } -> Motion.Tab
+    hasRoute(EntryRoute::class) || hasRoute(ScanRoute::class) -> Motion.Modal
+    else -> Motion.Push
+}
+
+private fun NavDestination?.tabIndex(): Int =
+    MainTab.entries.indexOfFirst { this?.hasRoute(it.route::class) == true }
+
+/** 1 khi tab đích nằm bên phải tab nguồn, -1 khi bên trái. */
+private fun tabDirection(from: NavDestination?, to: NavDestination?): Int =
+    if (to.tabIndex() >= from.tabIndex()) 1 else -1
+
+private fun bothTabs(from: NavDestination?, to: NavDestination?) =
+    from.motion() == Motion.Tab && to.motion() == Motion.Tab
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterFor(): EnterTransition {
+    val from = initialState.destination
+    val to = targetState.destination
+    return when {
+        to.motion() == Motion.Modal -> slideInVertically(slideSpec()) { it }
+        bothTabs(from, to) -> {
+            val direction = tabDirection(from, to)
+            slideInHorizontally(slideSpec()) { it * direction }
+        }
+        else -> slideInHorizontally(slideSpec()) { it }
+    }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitFor(): ExitTransition {
+    val from = initialState.destination
+    val to = targetState.destination
+    return when {
+        // Màn ghi khoản trồi lên che màn cũ, màn cũ đứng yên bên dưới.
+        to.motion() == Motion.Modal -> ExitTransition.None
+        bothTabs(from, to) -> {
+            val direction = tabDirection(from, to)
+            slideOutHorizontally(slideSpec()) { -it * direction }
+        }
+        // Màn cũ lùi nhẹ sang trái cho cảm giác chiều sâu.
+        else -> slideOutHorizontally(slideSpec()) { -it / 4 }
+    }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnterFor(): EnterTransition {
+    // Khi quay lại, initialState là màn đang đóng và targetState là màn hiện ra.
+    val from = initialState.destination
+    val to = targetState.destination
+    return when {
+        from.motion() == Motion.Modal -> EnterTransition.None
+        bothTabs(from, to) -> {
+            val direction = tabDirection(from, to)
+            slideInHorizontally(slideSpec()) { it * direction }
+        }
+        else -> slideInHorizontally(slideSpec()) { -it / 4 }
+    }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExitFor(): ExitTransition {
+    val from = initialState.destination
+    val to = targetState.destination
+    return when {
+        from.motion() == Motion.Modal -> slideOutVertically(slideSpec()) { it }
+        bothTabs(from, to) -> {
+            val direction = tabDirection(from, to)
+            slideOutHorizontally(slideSpec()) { -it * direction }
+        }
+        else -> slideOutHorizontally(slideSpec()) { it }
     }
 }

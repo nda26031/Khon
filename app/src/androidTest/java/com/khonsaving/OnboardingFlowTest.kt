@@ -22,7 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Lần mở đầu: chào mừng, ba màn giới thiệu, chọn ngân hàng, rồi vào Trang chủ (Figma 01, I01 đến I03, 02). */
+/** Lần mở đầu: ba màn giới thiệu, chào mừng, chọn ngân hàng, rồi vào Trang chủ (Figma I01 đến I03, 01, 02). */
 @RunWith(AndroidJUnit4::class)
 class OnboardingFlowTest {
     @get:Rule(order = 0)
@@ -44,13 +44,7 @@ class OnboardingFlowTest {
         .getBoolean(OnboardingRepositoryImpl.KEY_COMPLETED, false)
 
     @Test
-    fun firstRunWalksThroughTheIntroAndSavesTheChosenBanks() {
-        waitFor("Sổ chi tiêu nằm ngay trong máy bạn.")
-        // Bản Phase 1 không có đăng nhập hay tạo tài khoản.
-        compose.onAllNodesWithText("Đăng nhập").assertCountEquals(0)
-        compose.onAllNodesWithText("Tạo tài khoản").assertCountEquals(0)
-        tap("Dùng không cần đăng nhập")
-
+    fun firstRunWalksThroughTheIntroThenTheWelcomeAndSavesTheChosenBanks() {
         waitFor("Quét mã, khỏi gõ tay")
         compose.onNodeWithText("Bỏ qua").assertIsDisplayed()
         tap("Tiếp tục")
@@ -60,6 +54,13 @@ class OnboardingFlowTest {
         // Trang cuối không còn Bỏ qua; nút chính đổi thành Bắt đầu.
         compose.onAllNodesWithText("Bỏ qua").assertCountEquals(0)
         tap("Bắt đầu")
+
+        waitFor(TAGLINE)
+        // Màn chào mừng có đủ ba nút và không còn hộp nền phía sau logo.
+        compose.onNodeWithText("Khôn.").assertIsDisplayed()
+        compose.onNodeWithText("Đăng nhập").assertIsDisplayed()
+        compose.onNodeWithText("Tạo tài khoản").assertIsDisplayed()
+        tap("Dùng không cần đăng nhập")
 
         waitFor("Bạn hay trả bằng ngân hàng nào?")
         compose.onNodeWithContentDescription("Sử dụng MB Bank").performClick()
@@ -74,11 +75,28 @@ class OnboardingFlowTest {
     }
 
     @Test
-    fun skippingAtEveryStepStillOpensHomeAndStoresNoBank() {
-        waitFor("Dùng không cần đăng nhập")
-        tap("Dùng không cần đăng nhập")
+    fun loginAndCreateAccountOnlyExplainThatAccountsComeLater() {
         waitFor("Quét mã, khỏi gõ tay")
         tap("Bỏ qua")
+        waitFor(TAGLINE)
+
+        tap("Đăng nhập")
+        waitFor("Tài khoản sẽ có ở bản sau. Bạn vẫn dùng được ngay không cần đăng nhập.")
+        // Vẫn ở màn chào mừng, chưa đánh dấu đã xem phần giới thiệu.
+        compose.onNodeWithText("Tạo tài khoản").assertIsDisplayed()
+        assertTrue(!completedFlag())
+
+        tap("Tạo tài khoản")
+        compose.onNodeWithText("Dùng không cần đăng nhập").assertIsDisplayed()
+        assertTrue(!completedFlag())
+    }
+
+    @Test
+    fun skippingAtEveryStepStillOpensHomeAndStoresNoBank() {
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Bỏ qua")
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
         waitFor("Bạn hay trả bằng ngân hàng nào?")
         compose.onNodeWithContentDescription("Sử dụng MB Bank").performClick()
         // Bỏ qua ở bước chọn ngân hàng thì bỏ cả lựa chọn đang sửa dở.
@@ -91,48 +109,61 @@ class OnboardingFlowTest {
 
     @Test
     fun backWalksBackThroughTheStepsOneByOne() {
-        waitFor("Dùng không cần đăng nhập")
-        tap("Dùng không cần đăng nhập")
         waitFor("Quét mã, khỏi gõ tay")
         tap("Tiếp tục")
         waitFor("Bạn duyệt rồi mới ghi")
+        tap("Tiếp tục")
+        waitFor("Biết tiền đi đâu")
+        tap("Bắt đầu")
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
+        waitFor("Bạn hay trả bằng ngân hàng nào?")
 
         pressBack()
-        waitFor("Quét mã, khỏi gõ tay")
+        waitFor("Dùng không cần đăng nhập")
         pressBack()
-        waitFor("Sổ chi tiêu nằm ngay trong máy bạn.")
+        // Từ màn chào mừng lùi về trang giới thiệu cuối, rồi từng trang một.
+        waitFor("Biết tiền đi đâu")
+        pressBack()
+        waitFor("Bạn duyệt rồi mới ghi")
+        pressBack()
+        waitFor("Quét mã, khỏi gõ tay")
     }
 
     @Test
-    fun theBackArrowOnTheBankStepReturnsToTheLastIntroPage() {
-        waitFor("Dùng không cần đăng nhập")
-        tap("Dùng không cần đăng nhập")
+    fun theBackArrowOnTheBankStepReturnsToTheWelcome() {
         waitFor("Quét mã, khỏi gõ tay")
         tap("Bỏ qua")
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
         waitFor("Bạn hay trả bằng ngân hàng nào?")
 
         compose.onNodeWithContentDescription("Quay lại").performClick()
 
-        // Bỏ qua từ trang đầu rồi lùi lại thì quay về trang giới thiệu đang đứng.
-        waitFor("Quét mã, khỏi gõ tay")
+        waitFor(TAGLINE)
     }
 
     @Test
-    fun theIntroCanBeSwipedAndTheBankStepKeepsItsDraftWhenGoingBackAndForth() {
-        waitFor("Dùng không cần đăng nhập")
-        tap("Dùng không cần đăng nhập")
+    fun theBankStepKeepsItsDraftWhenGoingBackAndForth() {
         waitFor("Quét mã, khỏi gõ tay")
         tap("Bỏ qua")
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
         waitFor("Bạn hay trả bằng ngân hàng nào?")
         compose.onNodeWithContentDescription("Sử dụng VietinBank").performClick()
 
         compose.onNodeWithContentDescription("Quay lại").performClick()
-        waitFor("Quét mã, khỏi gõ tay")
-        tap("Bỏ qua")
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
         waitFor("Bạn hay trả bằng ngân hàng nào?")
 
         // Bản nháp còn nguyên: VietinBank đang bật nên có nhãn Mặc định.
         compose.onAllNodesWithText("Mặc định").assertCountEquals(1)
+    }
+
+    private companion object {
+        /** Dòng mô tả ở màn chào mừng được ngắt dòng trước "trong máy bạn". */
+        const val TAGLINE = "Sổ chi tiêu nằm ngay\ntrong máy bạn."
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()

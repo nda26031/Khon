@@ -13,7 +13,21 @@ class PaymentAppTest {
         val ids = PaymentAppCatalog.apps.map { it.id }.toSet()
 
         assertTrue(ids.size > 6)
-        assertTrue(ids.containsAll(setOf("MB", "BIDV", "CTG", "ZALOPAY", "VIETTELMONEY", "MOMO")))
+        assertTrue(ids.containsAll(setOf("MB", "BIDV", "CTG", "MOMO", "ZALOPAY", "VIETTELPAY")))
+        // Các mục đã loại khỏi danh mục không được quay lại.
+        assertTrue(ids.intersect(setOf("EIB", "SHOPEEPAY")).isEmpty())
+    }
+
+    @Test
+    fun appsThatCanAutofillComeFirstAndKeepTheirDeclaredOrder() {
+        val apps = PaymentAppCatalog.apps
+        val autofill = apps.takeWhile { !it.openAppOnly }
+
+        // Mọi app tự điền được nằm dồn ở đầu; sau đó không còn app tự điền nào xen vào.
+        assertEquals(listOf("MB", "BIDV", "VCB", "TCB"), autofill.map { it.id })
+        assertTrue(apps.drop(autofill.size).all { it.openAppOnly })
+        // Nhóm chỉ mở app giữ thứ tự khai báo.
+        assertEquals(listOf("CTG", "MOMO", "ZALOPAY", "VIETTELPAY", "ACB"), apps.drop(autofill.size).take(5).map { it.id })
     }
 
     @Test

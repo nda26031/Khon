@@ -23,6 +23,7 @@ import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.bank.model.PaymentApp
 import com.khonsaving.feature.bank.presentation.BankIntent
+import com.khonsaving.feature.bank.presentation.bankLogoOf
 import com.khonsaving.feature.bank.presentation.BankState
 
 /**
@@ -110,6 +111,7 @@ private fun BankCard(apps: List<PaymentApp>, state: BankState, onIntent: (BankIn
                 openAppOnly = app.openAppOnly,
                 isDefault = state.selection.defaultId == app.id,
                 onMakeDefault = { onIntent(BankIntent.MakeDefault(app.id)) },
+                logo = bankLogoOf(app.id),
             )
         }
     }
