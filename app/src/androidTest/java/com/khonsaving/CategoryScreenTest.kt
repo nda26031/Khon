@@ -14,6 +14,7 @@ import com.khonsaving.core.ui.theme.KhonTheme
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.repository.ManagedCategory
 import com.khonsaving.feature.category.presentation.CategoryEditor
+import com.khonsaving.feature.category.presentation.CategoryNameError
 import com.khonsaving.feature.category.presentation.CategoryIntent
 import com.khonsaving.feature.category.presentation.CategoryScreen
 import com.khonsaving.feature.category.presentation.CategoryState
@@ -127,9 +128,9 @@ class CategoryScreenTest {
     @Test
     fun nameDialogShowsErrorAndDisablesApplyForBlankName() {
         val intents = mutableListOf<CategoryIntent>()
-        show(loaded.copy(editor = CategoryEditor(null, "", nameInvalid = true))) { intents += it }
+        show(loaded.copy(editor = CategoryEditor(null, "", nameError = CategoryNameError.Invalid))) { intents += it }
         compose.onNodeWithText("Thêm mới").assertIsDisplayed()
-        compose.onNodeWithText("Dùng tên dài 1–30 ký tự và chưa có trong loại này, kể cả danh mục đang ẩn.").assertIsDisplayed()
+        compose.onNodeWithText("Dùng tên dài 1–30 ký tự.").assertIsDisplayed()
         compose.onNodeWithText("Áp dụng").assertIsNotEnabled()
         compose.onNodeWithText("Hủy").performClick()
         assertEquals(listOf<CategoryIntent>(CategoryIntent.DismissEditor), intents)
@@ -193,5 +194,12 @@ class CategoryScreenTest {
         show(loaded.copy(editor = CategoryEditor("expense-food", "Ăn ngoài", failure = AppError.Storage())))
         compose.onNodeWithText("Không thể xử lý dữ liệu. Hãy thử lại.").assertIsDisplayed()
         compose.onNodeWithText("Áp dụng").assertIsDisplayed()
+    }
+
+    @Test
+    fun duplicateNameHasItsOwnMessageDifferentFromTheLengthRule() {
+        show(loaded.copy(editor = CategoryEditor(null, "Ăn uống", nameError = CategoryNameError.Duplicate)))
+        compose.onNodeWithText("Tên này đã có trong loại này, kể cả danh mục đang ẩn. Hãy chọn tên khác.").assertIsDisplayed()
+        compose.onAllNodesWithText("Dùng tên dài 1–30 ký tự.").assertCountEquals(0)
     }
 }

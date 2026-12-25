@@ -10,6 +10,8 @@ internal data class HistoryDetailState(
     val failed: Boolean = false,
     val confirmDelete: Boolean = false,
     val deletionToken: Long? = null,
+    /** Hoàn tác bị từ chối vì khoản đã đổi sau lúc xoá; màn đã tải lại trạng thái hiện tại. */
+    val undoRejected: Boolean = false,
 )
 
 internal sealed interface HistoryDetailIntent {

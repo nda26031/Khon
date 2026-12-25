@@ -301,6 +301,7 @@ internal fun EntryErrorText(error: EntryError, failure: AppError? = null) {
         EntryError.Category -> R.string.entry_error_category
         EntryError.Storage -> failure?.messageRes() ?: R.string.entry_error_storage
         EntryError.CategoryName -> R.string.entry_error_category_name
+        EntryError.CategoryDuplicate -> R.string.entry_error_category_duplicate
         EntryError.Changed -> R.string.history_edit_changed
     }
     KhonInlineError(stringResource(text))

@@ -51,6 +51,7 @@ internal fun HistoryDetailScreen(state: HistoryDetailState, onIntent: (HistoryDe
                 onIntent(HistoryDetailIntent.Edit)
             } else null,
         )
+        if (state.undoRejected) KhonInlineError(stringResource(R.string.history_undo_changed))
         if (state.failed) {
             KhonInlineError(stringResource(R.string.entry_error_storage))
             if (state.deletionToken != null) {

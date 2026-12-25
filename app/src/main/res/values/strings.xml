@@ -42,7 +42,8 @@
     <string name="entry_error_fields">Kiểm tra số tiền, ngày, giờ và ghi chú rồi thử lại.</string>
     <string name="entry_error_category">Danh mục không còn khả dụng. Chọn một danh mục khác.</string>
     <string name="entry_error_note">Ghi chú dài tối đa 200 ký tự.</string>
-    <string name="entry_error_category_name">Dùng tên dài 1–30 ký tự và chưa có trong loại này.</string>
+    <string name="entry_error_category_name">Dùng tên dài 1–30 ký tự.</string>
+    <string name="entry_error_category_duplicate">Tên này đã có trong loại này. Hãy chọn tên khác.</string>
     <string name="entry_error_storage">Không thể xử lý dữ liệu. Hãy thử lại.</string>
     <string name="entry_retry">Thử lại</string>
     <string name="error_network">Không có kết nối mạng. Hãy kiểm tra và thử lại.</string>
@@ -107,7 +108,8 @@
     <string name="category_delete_title">Xoá danh mục «%1$s»?</string>
     <string name="category_delete_body">Danh mục chưa có giao dịch nào. Xoá xong không hoàn tác được.</string>
     <string name="category_keep">Giữ lại</string>
-    <string name="category_error_name">Dùng tên dài 1–30 ký tự và chưa có trong loại này, kể cả danh mục đang ẩn.</string>
+    <string name="category_error_name">Dùng tên dài 1–30 ký tự.</string>
+    <string name="category_error_duplicate">Tên này đã có trong loại này, kể cả danh mục đang ẩn. Hãy chọn tên khác.</string>
     <string name="category_error_delete">Danh mục vừa có giao dịch hoặc không xoá được. Hãy thử ẩn danh mục này.</string>
     <string name="category_toast_hidden">Đã ẩn «%1$s», sẽ không gợi ý cho khoản mới.</string>
     <string name="category_toast_shown">Đã hiện lại «%1$s»</string>
@@ -161,6 +163,7 @@
     <string name="history_delete_amount">Xoá %1$sđ</string>
     <string name="history_keep_record">Giữ lại</string>
     <string name="history_deleted">Đã xoá khoản</string>
+    <string name="history_undo_changed">Không thể hoàn tác vì khoản đã thay đổi. Màn hình đã hiện trạng thái hiện tại.</string>
     <string name="history_save_edit">Lưu thay đổi</string>
     <string name="history_discard_edit">Bỏ thay đổi?</string>
     <string name="history_discard_edit_description">Các thay đổi chưa lưu sẽ bị bỏ.</string>

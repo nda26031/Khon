@@ -5,11 +5,14 @@ import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.repository.ManagedCategory
 
 /** Hộp thoại nhập tên: `id == null` là thêm mới, ngược lại là đổi tên danh mục đó. */
+/** Hai lý do khác nhau của tên danh mục bị từ chối, để báo đúng điều cần sửa. */
+internal enum class CategoryNameError { Invalid, Duplicate }
+
 internal data class CategoryEditor(
     val id: String?,
     val name: String,
     /** Tên sai hoặc đã trùng: lỗi nghiệp vụ, báo ngay ở ô nhập. */
-    val nameInvalid: Boolean = false,
+    val nameError: CategoryNameError? = null,
     /** Lỗi hạ tầng khi lưu (Room, sau này là mạng); giữ hộp thoại để người dùng thử lại. */
     val failure: AppError? = null,
 )

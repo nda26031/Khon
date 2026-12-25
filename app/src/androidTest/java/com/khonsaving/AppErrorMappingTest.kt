@@ -6,7 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.khonsaving.core.result.AppError
 import com.khonsaving.core.result.AppResult
 import com.khonsaving.core.result.safeCall
-import com.khonsaving.core.result.toAppError
+import com.khonsaving.core.result.toLocalError
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,8 +18,8 @@ import org.junit.runner.RunWith
 class AppErrorMappingTest {
     @Test
     fun sqliteFailuresBecomeStorageErrors() {
-        assertTrue(SQLiteException("lỗi").toAppError() is AppError.Storage)
-        assertTrue(SQLiteConstraintException("trùng").toAppError() is AppError.Storage)
+        assertTrue(SQLiteException("lỗi").toLocalError() is AppError.Storage)
+        assertTrue(SQLiteConstraintException("trùng").toLocalError() is AppError.Storage)
     }
 
     @Test
