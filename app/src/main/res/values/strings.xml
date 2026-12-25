@@ -223,4 +223,44 @@
         <item>Thứ Bảy</item>
         <item>Chủ nhật</item>
     </string-array>
+
+    <!-- F02: ngân hàng sử dụng -->
+    <string name="bank_title">Ngân hàng sử dụng</string>
+    <string name="bank_hint">Bật ngân hàng bạn dùng. Chạm tên để đặt làm mặc định khi quét QR.</string>
+    <string name="bank_search_placeholder">Tìm ngân hàng</string>
+    <string name="bank_search_label">Tìm ngân hàng theo tên</string>
+    <string name="bank_search_clear">Xoá nội dung tìm</string>
+    <string name="bank_close_search">Đóng tìm kiếm</string>
+    <string name="bank_section_active">Đang dùng</string>
+    <string name="bank_section_other">Ngân hàng khác</string>
+    <string name="bank_section_results">Kết quả</string>
+    <string name="bank_no_results">Không có ngân hàng nào khớp từ khoá.</string>
+    <string name="bank_not_found">Không thấy ngân hàng của bạn?</string>
+    <string name="bank_other_app">App khác trên máy</string>
+    <string name="bank_done">Xong</string>
+    <string name="bank_saved">Đã lưu ngân hàng sử dụng.</string>
+    <string name="bank_picker_title">Chọn app khác</string>
+    <string name="bank_picker_search">Tìm app trên máy</string>
+    <string name="bank_picker_empty">Không tìm thấy app nào để thêm.</string>
+
+    <!-- F02: chào mừng và giới thiệu -->
+    <string name="welcome_brand">Khôn.</string>
+    <string name="welcome_tagline">Sổ chi tiêu nằm ngay trong máy bạn.</string>
+    <string name="welcome_start">Dùng không cần đăng nhập</string>
+    <string name="onboarding_skip">Bỏ qua</string>
+    <string name="onboarding_next">Tiếp tục</string>
+    <string name="onboarding_begin">Bắt đầu</string>
+    <string name="onboarding_page">Trang %1$d trên %2$d</string>
+    <string name="intro_scan_title">Quét mã, khỏi gõ tay</string>
+    <string name="intro_scan_body">Khôn đọc người nhận và số tiền từ mã QR. Bạn thanh toán bằng app ngân hàng của mình.</string>
+    <string name="intro_notification_title">Bạn duyệt rồi mới ghi</string>
+    <string name="intro_notification_body">Nếu bật, Khôn gợi ý khoản từ thông báo ngân hàng. Không tự cộng trừ.</string>
+    <string name="intro_report_title">Biết tiền đi đâu</string>
+    <string name="intro_report_body">Xem thu chi theo tuần, tháng, năm và theo danh mục.</string>
+    <string name="setup_title">Thiết lập</string>
+    <string name="setup_heading">Bạn hay trả bằng ngân hàng nào?</string>
+    <string name="setup_save">Lưu và vào sổ</string>
+
+    <!-- Cài đặt -->
+    <string name="settings_banks_subtitle">Chọn ngân hàng, ví để mở khi thanh toán QR</string>
 </resources>

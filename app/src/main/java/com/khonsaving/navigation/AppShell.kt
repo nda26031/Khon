@@ -13,12 +13,13 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -29,13 +30,17 @@ import com.khonsaving.core.ui.component.KhonToastHost
 import com.khonsaving.core.ui.component.KhonToastTone
 import com.khonsaving.core.ui.component.rememberKhonToastState
 import com.khonsaving.core.ui.component.KhonTextTone
+import com.khonsaving.feature.bank.presentation.BankSettingsRoute as BankSettingsContent
 import com.khonsaving.feature.category.presentation.CategoryRoute as CategoryContent
 import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
 import com.khonsaving.feature.entry.presentation.EntryRoute as EntryContent
 import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryContent
 import com.khonsaving.feature.history.presentation.detail.HistoryDetailRoute as HistoryDetailContent
+import com.khonsaving.feature.onboarding.presentation.OnboardingRoute as OnboardingContent
+import com.khonsaving.feature.onboarding.presentation.OnboardingViewModel
 import com.khonsaving.feature.report.presentation.ReportRoute as ReportContent
 import com.khonsaving.feature.report.presentation.calendar.ReportCalendarRoute as ReportCalendarContent
+import com.khonsaving.feature.settings.presentation.SettingsScreen
 import com.khonsaving.core.ui.theme.KhonSpacing
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
@@ -46,6 +51,8 @@ import kotlinx.coroutines.launch
 @Serializable private data object ReportRoute
 @Serializable private data object ReportCalendarDestination
 @Serializable private data object CategoriesDestination
+@Serializable private data object BankSettingsDestination
+@Serializable private data object OnboardingDestination
 @Serializable private data object HistoryRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object ScanRoute
@@ -67,6 +74,9 @@ internal enum class MainTab(
 @Composable
 internal fun AppShell() {
     val controller = rememberNavController()
+    val onboarding: OnboardingViewModel = hiltViewModel()
+    // Chỉ chọn màn khởi động một lần; sau khi xong luồng giới thiệu, ta điều hướng thẳng về Trang chủ.
+    val startDestination: Any = remember { if (onboarding.completed) HomeRoute else OnboardingDestination }
     val messages = rememberKhonToastState()
     val scope = rememberCoroutineScope()
     val undoneMessage = stringResource(R.string.entry_undone)
@@ -77,6 +87,9 @@ internal fun AppShell() {
     val selectedTab = MainTab.entries.firstOrNull {
         currentDestination?.hasRoute(it.route::class) == true
     } ?: MainTab.Report.takeIf { currentDestination?.hasRoute(ReportCalendarDestination::class) == true }
+    // Giới thiệu dùng toàn bộ chiều ngang theo Figma, nên không áp lề chung của các màn khác.
+    val fullBleed = currentDestination?.hasRoute(OnboardingDestination::class) == true ||
+        (currentDestination == null && startDestination == OnboardingDestination)
 
     Scaffold(
         containerColor = LocalKhonColors.current.page,
@@ -89,7 +102,7 @@ internal fun AppShell() {
                     onSelectTab = { tab ->
                         if (tab != selectedTab || currentDestination?.hasRoute(ReportCalendarDestination::class) == true) {
                             controller.navigate(tab.route) {
-                                popUpTo(controller.graph.findStartDestination().id) {
+                                popUpTo(HomeRoute) {
                                     saveState = true
                                 }
                                 launchSingleTop = true
@@ -104,22 +117,38 @@ internal fun AppShell() {
     ) { padding ->
         NavHost(
             navController = controller,
-            startDestination = HomeRoute,
+            startDestination = startDestination,
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .padding(
-                    start = KhonSpacing.Large,
-                    top = KhonSpacing.Medium,
-                    end = KhonSpacing.Large,
+                .then(
+                    if (fullBleed) Modifier else Modifier.padding(
+                        start = KhonSpacing.Large,
+                        top = KhonSpacing.Medium,
+                        end = KhonSpacing.Large,
+                    ),
                 ),
         ) {
+            composable<OnboardingDestination> {
+                OnboardingContent(
+                    finish = {
+                        controller.navigate(HomeRoute) {
+                            popUpTo(OnboardingDestination) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    messages = messages,
+                )
+            }
+            composable<BankSettingsDestination> {
+                BankSettingsContent(close = { controller.popBackStack() }, messages = messages)
+            }
             composable<HomeRoute> {
                 HomeContent(
                     openEntry = { kind -> controller.navigate(EntryRoute(kind.name)) { launchSingleTop = true } },
                     openHistory = {
                         controller.navigate(HistoryRoute) {
-                            popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(HomeRoute) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
@@ -167,7 +196,9 @@ internal fun AppShell() {
             composable<EditEntryDestination> {
                 EntryContent(close = { controller.popBackStack() })
             }
-            composable<SettingsRoute> { DestinationPlaceholder(R.string.destination_settings) }
+            composable<SettingsRoute> {
+                SettingsScreen(openBanks = { controller.navigate(BankSettingsDestination) { launchSingleTop = true } })
+            }
             composable<ScanRoute> {
                 Box(Modifier.fillMaxSize()) {
                     DestinationPlaceholder(R.string.destination_scan)

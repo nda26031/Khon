@@ -17,7 +17,11 @@ import org.junit.runner.RunWith
 /** Luồng đầu cuối: Trang chủ → Danh mục → thêm, đổi tên, ẩn, hiện lại rồi xoá; tự dọn dữ liệu mẫu. */
 @RunWith(AndroidJUnit4::class)
 class CategoryFlowTest {
-    @get:Rule
+    // Cờ giới thiệu phải có trước khi Activity khởi chạy, nên quy tắc này chạy trước.
+    @get:Rule(order = 0)
+    val onboarding = OnboardingRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private val first = "Mẫu F03 kiểm thử"

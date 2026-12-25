@@ -1,0 +1,148 @@
+package com.khonsaving
+
+import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.khonsaving.data.onboarding.OnboardingRepositoryImpl
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Lần mở đầu: chào mừng, ba màn giới thiệu, chọn ngân hàng, rồi vào Trang chủ (Figma 01, I01 đến I03, 02). */
+@RunWith(AndroidJUnit4::class)
+class OnboardingFlowTest {
+    @get:Rule(order = 0)
+    val onboarding = OnboardingRule(completed = false)
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Before
+    fun startClean() = BankTestData.clear(context)
+
+    @After
+    fun cleanUp() = BankTestData.clear(context)
+
+    private fun completedFlag() = context
+        .getSharedPreferences(OnboardingRepositoryImpl.PREFERENCES_FILE, Context.MODE_PRIVATE)
+        .getBoolean(OnboardingRepositoryImpl.KEY_COMPLETED, false)
+
+    @Test
+    fun firstRunWalksThroughTheIntroAndSavesTheChosenBanks() {
+        waitFor("Sổ chi tiêu nằm ngay trong máy bạn.")
+        // Bản Phase 1 không có đăng nhập hay tạo tài khoản.
+        compose.onAllNodesWithText("Đăng nhập").assertCountEquals(0)
+        compose.onAllNodesWithText("Tạo tài khoản").assertCountEquals(0)
+        tap("Dùng không cần đăng nhập")
+
+        waitFor("Quét mã, khỏi gõ tay")
+        compose.onNodeWithText("Bỏ qua").assertIsDisplayed()
+        tap("Tiếp tục")
+        waitFor("Bạn duyệt rồi mới ghi")
+        tap("Tiếp tục")
+        waitFor("Biết tiền đi đâu")
+        // Trang cuối không còn Bỏ qua; nút chính đổi thành Bắt đầu.
+        compose.onAllNodesWithText("Bỏ qua").assertCountEquals(0)
+        tap("Bắt đầu")
+
+        waitFor("Bạn hay trả bằng ngân hàng nào?")
+        compose.onNodeWithContentDescription("Sử dụng MB Bank").performClick()
+        compose.onNodeWithContentDescription("Sử dụng BIDV").performClick()
+        tap("Lưu và vào sổ")
+
+        waitForHome()
+        val rows = BankTestData.rows(context)
+        assertEquals(setOf("MB", "BIDV"), rows.filter { it.enabled }.map { it.appId }.toSet())
+        assertEquals("MB", rows.single { it.isDefault }.appId)
+        assertTrue(completedFlag())
+    }
+
+    @Test
+    fun skippingAtEveryStepStillOpensHomeAndStoresNoBank() {
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Bỏ qua")
+        waitFor("Bạn hay trả bằng ngân hàng nào?")
+        compose.onNodeWithContentDescription("Sử dụng MB Bank").performClick()
+        // Bỏ qua ở bước chọn ngân hàng thì bỏ cả lựa chọn đang sửa dở.
+        tap("Bỏ qua")
+
+        waitForHome()
+        assertTrue(BankTestData.rows(context).isEmpty())
+        assertTrue(completedFlag())
+    }
+
+    @Test
+    fun backWalksBackThroughTheStepsOneByOne() {
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Tiếp tục")
+        waitFor("Bạn duyệt rồi mới ghi")
+
+        pressBack()
+        waitFor("Quét mã, khỏi gõ tay")
+        pressBack()
+        waitFor("Sổ chi tiêu nằm ngay trong máy bạn.")
+    }
+
+    @Test
+    fun theBackArrowOnTheBankStepReturnsToTheLastIntroPage() {
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Bỏ qua")
+        waitFor("Bạn hay trả bằng ngân hàng nào?")
+
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+
+        // Bỏ qua từ trang đầu rồi lùi lại thì quay về trang giới thiệu đang đứng.
+        waitFor("Quét mã, khỏi gõ tay")
+    }
+
+    @Test
+    fun theIntroCanBeSwipedAndTheBankStepKeepsItsDraftWhenGoingBackAndForth() {
+        waitFor("Dùng không cần đăng nhập")
+        tap("Dùng không cần đăng nhập")
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Bỏ qua")
+        waitFor("Bạn hay trả bằng ngân hàng nào?")
+        compose.onNodeWithContentDescription("Sử dụng VietinBank").performClick()
+
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        waitFor("Quét mã, khỏi gõ tay")
+        tap("Bỏ qua")
+        waitFor("Bạn hay trả bằng ngân hàng nào?")
+
+        // Bản nháp còn nguyên: VietinBank đang bật nên có nhãn Mặc định.
+        compose.onAllNodesWithText("Mặc định").assertCountEquals(1)
+    }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+
+    private fun waitFor(text: String) {
+        compose.waitUntil(7_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun waitForHome() {
+        compose.waitUntil(7_000) { compose.onAllNodesWithContentDescription("Trang chủ").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Trang chủ").assertIsSelected()
+    }
+}

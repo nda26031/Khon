@@ -3,6 +3,7 @@ package com.khonsaving.core.di
 import android.content.Context
 import androidx.room.Room
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
+import com.khonsaving.data.ledger.datasource.local.MIGRATION_1_2
 import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
 import com.khonsaving.data.ledger.repository.CategoryRepositoryImpl
@@ -32,7 +33,7 @@ internal object LedgerModule {
             context,
             LedgerDatabase::class.java,
             File(context.noBackupFilesDir, "khon-ledger.db").absolutePath,
-        ).build()
+        ).addMigrations(MIGRATION_1_2).build()
 
     @Provides
     @Singleton

@@ -4,15 +4,10 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Dùng <include> và <exclude> để chọn dữ liệu được sao lưu.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Sổ và lựa chọn ngân hàng không được sao lưu, nên cờ đã xem giới thiệu cũng loại ra để hai bên luôn khớp. -->
+        <exclude domain="sharedpref" path="khon_onboarding.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="khon_onboarding.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

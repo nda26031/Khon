@@ -38,7 +38,11 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ReportScreenTest {
-    @get:Rule
+    // Cờ giới thiệu phải có trước khi Activity khởi chạy, nên quy tắc này chạy trước.
+    @get:Rule(order = 0)
+    val onboarding = OnboardingRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
     private lateinit var database: LedgerDatabase
     private val expenseId = UUID.randomUUID().toString()
