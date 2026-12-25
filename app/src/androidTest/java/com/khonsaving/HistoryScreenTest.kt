@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.khonsaving.core.di.LedgerDatabaseFile
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
@@ -20,7 +21,6 @@ import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.model.ledgerDate
 import com.khonsaving.domain.ledger.model.minuteOfDay
 import com.khonsaving.domain.ledger.repository.PostResult
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
@@ -50,7 +50,7 @@ class HistoryScreenTest {
     @Before
     fun seedExpense() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val path = File(context.noBackupFilesDir, "khon-ledger.db").absolutePath
+        val path = LedgerDatabaseFile.path(context)
         database = Room.databaseBuilder(context, LedgerDatabase::class.java, path).build()
         history = HistoryRepositoryImpl(database)
         val manual = ManualEntryRepositoryImpl(database)

@@ -23,6 +23,19 @@ import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Singleton
 
+/**
+ * Tệp cơ sở dữ liệu của sổ. Chỉ bộ chạy test trên thiết bị đổi [name], trước khi app dựng kết nối,
+ * để các test không đọc hay xoá dữ liệu trong sổ thật của máy.
+ */
+internal object LedgerDatabaseFile {
+    const val DEFAULT_NAME = "khon-ledger.db"
+
+    @Volatile
+    var name: String = DEFAULT_NAME
+
+    fun path(context: Context): String = File(context.noBackupFilesDir, name).absolutePath
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 internal object LedgerModule {
@@ -32,7 +45,7 @@ internal object LedgerModule {
         Room.databaseBuilder(
             context,
             LedgerDatabase::class.java,
-            File(context.noBackupFilesDir, "khon-ledger.db").absolutePath,
+            LedgerDatabaseFile.path(context),
         ).addMigrations(MIGRATION_1_2).build()
 
     @Provides

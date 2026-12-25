@@ -20,12 +20,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.res.stringResource
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonToastState
 import com.khonsaving.core.ui.component.KhonToastTone
@@ -59,7 +60,8 @@ internal fun OnboardingRoute(
         currentFinish()
     }
 
-    val context = LocalContext.current
+    val resources = LocalResources.current
+    val accountsLaterMessage = stringResource(R.string.welcome_accounts_later)
     // Nút lùi đi ngược từng bước; ở trang giới thiệu đầu tiên thì để hệ thống thoát app.
     BackHandler(enabled = step == OnboardingStep.Banks || step == OnboardingStep.Welcome ||
         (step == OnboardingStep.Intro && pager.currentPage > 0)) {
@@ -98,7 +100,7 @@ internal fun OnboardingRoute(
                 )
                 OnboardingStep.Welcome -> {
                     val accountsLater = {
-                        scope.launch { messages.show(context.getString(R.string.welcome_accounts_later), KhonToastTone.Info) }
+                        scope.launch { messages.show(accountsLaterMessage, KhonToastTone.Info) }
                         Unit
                     }
                     WelcomeScreen(
@@ -111,13 +113,15 @@ internal fun OnboardingRoute(
                     val bank: BankViewModel = hiltViewModel()
                     val state by bank.state.collectAsStateWithLifecycle()
                     val lifecycleOwner = LocalLifecycleOwner.current
+                    // Đang lưu thì nuốt nút Back, không lùi về màn chào mừng.
+                    BackHandler(enabled = state.saving) {}
                     LaunchedEffect(bank, lifecycleOwner) {
                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                             bank.effect.collect { effect ->
                                 when (effect) {
                                     BankEffect.Saved -> complete()
                                     is BankEffect.Failed ->
-                                        messages.show(context.getString(effect.error.messageRes()), KhonToastTone.Danger)
+                                        messages.show(resources.getString(effect.error.messageRes()), KhonToastTone.Danger)
                                 }
                             }
                         }

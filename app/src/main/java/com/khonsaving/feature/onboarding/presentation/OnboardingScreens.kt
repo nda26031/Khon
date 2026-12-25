@@ -67,11 +67,11 @@ internal val introPages = listOf(
  */
 @Composable
 internal fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onStart: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp),verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(top = 72.dp),
+            Modifier.weight(1f).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
             KhonLogo(null, Modifier.size(72.dp))
             KhonText(
@@ -190,8 +190,13 @@ internal fun BankSetupScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         KhonHeader(
             label = stringResource(R.string.setup_title),
-            leftIcon = KhonHeaderIconAction(KhonGlyph.Back, stringResource(R.string.navigation_back), onBack),
-            rightAction = KhonHeaderTextAction(stringResource(R.string.onboarding_skip), onSkip),
+            // Đang lưu thì chưa cho quay lại hay bỏ qua, để không rời màn khi bản lưu chưa xong.
+            leftIcon = KhonHeaderIconAction(KhonGlyph.Back, stringResource(R.string.navigation_back)) {
+                if (!state.saving) onBack()
+            },
+            rightAction = KhonHeaderTextAction(stringResource(R.string.onboarding_skip)) {
+                if (!state.saving) onSkip()
+            },
         )
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp),

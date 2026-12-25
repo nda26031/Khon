@@ -13,6 +13,7 @@ import com.khonsaving.feature.bank.presentation.BankEffect
 import com.khonsaving.feature.bank.presentation.BankIntent
 import com.khonsaving.feature.bank.presentation.BankState
 import com.khonsaving.feature.bank.presentation.BankViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -209,5 +210,38 @@ class BankViewModelTest {
         model.onIntent(BankIntent.ChangeQuery("vi mau"))
 
         assertEquals(listOf(PaymentApp.customId("com.example.pay")), model.state.value.matches.map { it.id })
+    }
+
+    @Test
+    fun selectionEditsAreIgnoredWhileASaveIsInFlight() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : PaymentAppRepository {
+            var saved: PaymentAppSettings? = null
+            override fun observe(): Flow<AppResult<PaymentAppSettings>> =
+                flowOf(AppResult.Success(PaymentAppSettings()))
+            override suspend fun save(settings: PaymentAppSettings): AppResult<Unit> {
+                gate.await()
+                saved = settings
+                return AppResult.Success(Unit)
+            }
+        }
+        val model = BankViewModel(slow, FakeInstalled())
+        model.await { !it.loading }
+        model.onIntent(BankIntent.Toggle("VCB", true))
+
+        model.onIntent(BankIntent.Save)
+        model.await { it.saving }
+        // Trong lúc chờ lưu, đổi lựa chọn hay mở bảng chọn app đều bị bỏ qua.
+        model.onIntent(BankIntent.Toggle("BIDV", true))
+        model.onIntent(BankIntent.MakeDefault("BIDV"))
+        model.onIntent(BankIntent.OpenPicker)
+        assertEquals(setOf("VCB"), model.state.value.selection.enabled)
+        assertNull(model.state.value.picker)
+
+        gate.complete(Unit)
+        assertEquals(BankEffect.Saved, withTimeout(5_000) { model.effect.first() })
+        // Bản đã lưu khớp đúng với lựa chọn cuối cùng trên màn hình.
+        assertEquals(setOf("VCB"), slow.saved?.selection?.enabled)
+        assertEquals(setOf("VCB"), model.state.value.selection.enabled)
     }
 }

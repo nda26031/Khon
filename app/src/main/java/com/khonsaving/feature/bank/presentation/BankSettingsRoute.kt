@@ -12,7 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -44,23 +44,31 @@ internal fun BankSettingsRoute(
     val state by model.state.collectAsStateWithLifecycle()
     val currentClose by rememberUpdatedState(close)
     val lifecycleOwner = LocalLifecycleOwner.current
-    val context = LocalContext.current
+    val resources = LocalResources.current
+    val savedMessage = stringResource(R.string.bank_saved)
     LaunchedEffect(model, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             model.effect.collect { effect ->
                 when (effect) {
                     BankEffect.Saved -> {
-                        messages.show(context.getString(R.string.bank_saved), KhonToastTone.Success)
+                        messages.show(savedMessage, KhonToastTone.Success)
                         currentClose()
                     }
                     is BankEffect.Failed ->
-                        messages.show(context.getString(effect.error.messageRes()), KhonToastTone.Danger)
+                        messages.show(resources.getString(effect.error.messageRes()), KhonToastTone.Danger)
                 }
             }
         }
     }
     // Đang tìm thì Back trước hết đóng tìm kiếm, như nút X trên thanh đầu.
-    BackHandler { if (state.searching) model.onIntent(BankIntent.ClearQuery) else close() }
+    BackHandler {
+        when {
+            state.searching -> model.onIntent(BankIntent.ClearQuery)
+            // Đang lưu thì chưa đóng màn.
+            state.saving -> Unit
+            else -> close()
+        }
+    }
     BankSettingsScreen(state, model::onIntent, close)
 }
 
@@ -72,7 +80,9 @@ internal fun BankSettingsScreen(state: BankState, onIntent: (BankIntent) -> Unit
             leftIcon = if (state.searching) {
                 KhonHeaderIconAction(KhonGlyph.Close, stringResource(R.string.bank_close_search)) { onIntent(BankIntent.ClearQuery) }
             } else {
-                KhonHeaderIconAction(KhonGlyph.Back, stringResource(R.string.navigation_back), onBack)
+                KhonHeaderIconAction(KhonGlyph.Back, stringResource(R.string.navigation_back)) {
+                    if (!state.saving) onBack()
+                }
             },
             rightAction = KhonHeaderTextAction(stringResource(R.string.bank_done)) { onIntent(BankIntent.Save) },
         )

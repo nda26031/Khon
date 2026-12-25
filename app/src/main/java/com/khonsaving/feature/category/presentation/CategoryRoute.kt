@@ -1,12 +1,12 @@
 package com.khonsaving.feature.category.presentation
 
-import android.content.Context
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -26,14 +26,14 @@ internal fun CategoryRoute(
     val state by model.state.collectAsStateWithLifecycle()
     val currentClose by rememberUpdatedState(close)
     val lifecycleOwner = LocalLifecycleOwner.current
-    val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(model, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             model.effect.collect { effect ->
                 when (effect) {
                     CategoryEffect.Close -> currentClose()
-                    is CategoryEffect.Notify -> messages.show(effect.message(context), KhonToastTone.Success)
-                    is CategoryEffect.Failed -> messages.show(context.getString(effect.error.messageRes()), KhonToastTone.Danger)
+                    is CategoryEffect.Notify -> messages.show(effect.message(resources), KhonToastTone.Success)
+                    is CategoryEffect.Failed -> messages.show(resources.getString(effect.error.messageRes()), KhonToastTone.Danger)
                 }
             }
         }
@@ -42,7 +42,7 @@ internal fun CategoryRoute(
     CategoryScreen(state, model::onIntent)
 }
 
-private fun CategoryEffect.Notify.message(context: Context): String = context.getString(
+private fun CategoryEffect.Notify.message(resources: Resources): String = resources.getString(
     when (notice) {
         CategoryNotice.Hidden -> R.string.category_toast_hidden
         CategoryNotice.Shown -> R.string.category_toast_shown

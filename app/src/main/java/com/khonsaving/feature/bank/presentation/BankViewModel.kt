@@ -22,6 +22,8 @@ internal class BankViewModel @Inject constructor(
     }
 
     override fun onIntent(intent: BankIntent) {
+        // Đang lưu thì khoá mọi thao tác đổi lựa chọn, để bản đã lưu khớp đúng với bản đang hiển thị.
+        if (state.value.saving && intent.editsSelection()) return
         when (intent) {
             is BankIntent.Toggle -> setState {
                 copy(selection = selection.toggled(intent.id, intent.on, order))
@@ -88,3 +90,8 @@ internal class BankViewModel @Inject constructor(
         }
     }
 }
+
+/** Các thao tác làm đổi bản nháp lựa chọn (kể cả mở bảng chọn app để thêm app mới). */
+private fun BankIntent.editsSelection(): Boolean =
+    this is BankIntent.Toggle || this is BankIntent.MakeDefault ||
+        this is BankIntent.OpenPicker || this is BankIntent.PickInstalled
