@@ -24,13 +24,16 @@ internal class ObserveLedgerOverviewUseCase(private val repository: LedgerReposi
             repository.postedBetween(first.ledgerDate(), next.ledgerDate()),
             repository.postedBetween(today.ledgerDate(), tomorrow.ledgerDate()),
             repository.recent(4),
-        ) { monthResult, todayResult, recentResult ->
-            // Một trong ba nguồn lỗi thì cả tổng quan lỗi, để không hiện số liệu thiếu như thể đầy đủ.
-            val failure = monthResult.errorOrNull() ?: todayResult.errorOrNull() ?: recentResult.errorOrNull()
+            repository.pendingCount(),
+        ) { monthResult, todayResult, recentResult, pendingResult ->
+            // Một trong bốn nguồn lỗi thì cả tổng quan lỗi, để không hiện số liệu thiếu như thể đầy đủ.
+            val failure = monthResult.errorOrNull() ?: todayResult.errorOrNull() ?:
+                recentResult.errorOrNull() ?: pendingResult.errorOrNull()
             if (failure != null) return@combine AppResult.Failure(failure)
             val monthRows = (monthResult as AppResult.Success).value
             val todayRows = (todayResult as AppResult.Success).value
             val recent = (recentResult as AppResult.Success).value
+            val pending = (pendingResult as AppResult.Success).value
             var balance = BigInteger.ZERO
             var spent = BigInteger.ZERO
             monthRows.forEach { transaction ->
@@ -44,7 +47,7 @@ internal class ObserveLedgerOverviewUseCase(private val repository: LedgerReposi
             }
             val spentToday = todayRows.filter { it.kind == EntryKind.EXPENSE }
                 .fold(BigInteger.ZERO) { sum, transaction -> sum + BigInteger.valueOf(transaction.amountVnd) }
-            AppResult.Success(LedgerOverview(balance, spentToday, spent, recent))
+            AppResult.Success(LedgerOverview(balance, spentToday, spent, recent, pending))
         }
     }
 }

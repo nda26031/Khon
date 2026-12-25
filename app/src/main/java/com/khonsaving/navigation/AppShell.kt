@@ -51,6 +51,7 @@ import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryConten
 import com.khonsaving.feature.history.presentation.detail.HistoryDetailRoute as HistoryDetailContent
 import com.khonsaving.feature.onboarding.presentation.OnboardingRoute as OnboardingContent
 import com.khonsaving.feature.onboarding.presentation.OnboardingViewModel
+import com.khonsaving.feature.pending.presentation.PendingRoute as PendingContent
 import com.khonsaving.feature.report.presentation.ReportRoute as ReportContent
 import com.khonsaving.feature.report.presentation.calendar.ReportCalendarRoute as ReportCalendarContent
 import com.khonsaving.feature.settings.presentation.SettingsScreen
@@ -64,6 +65,7 @@ import kotlinx.coroutines.launch
 @Serializable private data object ReportRoute
 @Serializable private data object ReportCalendarDestination
 @Serializable private data object CategoriesDestination
+@Serializable private data object PendingDestination
 @Serializable private data object BankSettingsDestination
 @Serializable private data object OnboardingDestination
 @Serializable private data object HistoryRoute
@@ -94,7 +96,6 @@ internal fun AppShell() {
     val scope = rememberCoroutineScope()
     val undoneMessage = stringResource(R.string.entry_undone)
     val myQrMessage = stringResource(R.string.home_my_qr_soon)
-    val pendingMessage = stringResource(R.string.home_pending_soon)
     val entry by controller.currentBackStackEntryAsState()
     val currentDestination = entry?.destination
     val selectedTab = MainTab.entries.firstOrNull {
@@ -164,10 +165,17 @@ internal fun AppShell() {
                         }
                     },
                     openRecord = { id -> controller.navigate(HistoryDetailDestination(id)) { launchSingleTop = true } },
-                    // QR của tôi và Khoản chờ chưa có màn đích (F16, F06): mỗi lối báo riêng.
+                    // QR của tôi chưa có màn đích (F16) nên báo riêng.
                     openMyQr = { scope.launch { messages.show(myQrMessage, KhonToastTone.Info) } },
-                    openPending = { scope.launch { messages.show(pendingMessage, KhonToastTone.Info) } },
+                    openPending = { controller.navigate(PendingDestination) { launchSingleTop = true } },
                     openCategories = { controller.navigate(CategoriesDestination) { launchSingleTop = true } },
+                )
+            }
+            padded<PendingDestination> {
+                PendingContent(
+                    close = { controller.popBackStack() },
+                    openScan = { controller.navigate(ScanRoute) { launchSingleTop = true } },
+                    messages = messages,
                 )
             }
             padded<CategoriesDestination> {

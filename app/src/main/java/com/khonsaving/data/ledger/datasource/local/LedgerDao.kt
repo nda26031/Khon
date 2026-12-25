@@ -18,6 +18,12 @@ internal data class LedgerRecord(
     @ColumnInfo(name = "categoryColor") val categoryColor: String,
 )
 
+/** Khoản chờ kèm tên danh mục (có thể chưa chọn danh mục). */
+internal data class PendingRecord(
+    @Embedded val draft: LedgerDraft,
+    @ColumnInfo(name = "categoryName") val categoryName: String?,
+)
+
 /** Danh mục kèm số khoản chưa xoá và cờ đã từng được dùng, cho màn quản lý danh mục. */
 internal data class LedgerCategoryUsage(
     @Embedded val category: LedgerCategory,
@@ -147,6 +153,27 @@ internal interface LedgerDao {
 
     @Query("SELECT * FROM drafts WHERE id = :id")
     suspend fun draft(id: String): LedgerDraft?
+
+    @Query("""
+        SELECT d.*, c.name AS categoryName FROM drafts d LEFT JOIN categories c ON c.id = d.categoryId
+        WHERE d.state = 'PENDING'
+        ORDER BY d.createdAt DESC, d.id DESC
+    """)
+    fun pending(): Flow<List<PendingRecord>>
+
+    @Query("SELECT COUNT(*) FROM drafts WHERE state = 'PENDING'")
+    fun pendingCount(): Flow<Int>
+
+    /** Lưu lặp cùng ID bị bỏ qua (trả -1), nên không ghi đè bản đầu hay tạo bản thứ hai. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDraftIfAbsent(draft: LedgerDraft): Long
+
+    /** Chỉ đổi khi còn đang chờ: dòng trả về là 1 cho đúng lần xác nhận đầu tiên. */
+    @Query("""
+        UPDATE drafts SET state = 'POSTED', manualSlot = NULL, linkedTransactionId = :id, updatedAt = :now
+        WHERE id = :id AND state = 'PENDING'
+    """)
+    suspend fun markPendingPosted(id: String, now: Long): Int
 
     @Query("SELECT * FROM drafts WHERE manualSlot = :kind")
     suspend fun manualDraft(kind: String): LedgerDraft?

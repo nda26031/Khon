@@ -6,11 +6,13 @@ import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.datasource.local.MIGRATION_1_2
 import com.khonsaving.data.ledger.repository.HistoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.LedgerRepositoryImpl
+import com.khonsaving.data.ledger.repository.PendingRepositoryImpl
 import com.khonsaving.data.ledger.repository.CategoryRepositoryImpl
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.domain.ledger.repository.CategoryRepository
 import com.khonsaving.data.ledger.repository.ReportRepositoryImpl
 import com.khonsaving.domain.ledger.repository.LedgerRepository
+import com.khonsaving.domain.ledger.repository.PendingRepository
 import com.khonsaving.domain.ledger.repository.HistoryRepository
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
 import com.khonsaving.domain.ledger.repository.ReportRepository
@@ -55,6 +57,10 @@ internal object LedgerModule {
     @Provides
     @Singleton
     fun manualEntryRepository(database: LedgerDatabase): ManualEntryRepository = ManualEntryRepositoryImpl(database)
+
+    @Provides
+    @Singleton
+    fun pendingRepository(database: LedgerDatabase): PendingRepository = PendingRepositoryImpl(database)
 
     @Provides
     @Singleton

@@ -35,6 +35,8 @@ class ObserveLedgerOverviewUseCaseTest {
         override fun postedBetween(start: String, end: String) = flowOf<AppResult<List<PostedTransaction>>>(
             AppResult.Success(all.filter { it.transactionDate >= start && it.transactionDate < end }),
         )
+
+        override fun pendingCount() = flowOf<AppResult<Int>>(AppResult.Success(3))
     }
 
     @Test
@@ -47,6 +49,8 @@ class ObserveLedgerOverviewUseCaseTest {
         assertEquals(BigInteger.valueOf(50_000), overview.todaySpent)
         assertEquals(BigInteger.valueOf(75_000), overview.monthSpent)
         assertEquals(recent, overview.recent)
+        // Số khoản chờ đi cùng tổng quan, không làm đổi số dư hay chi tiêu.
+        assertEquals(3, overview.pendingCount)
     }
 
     @Test
@@ -82,11 +86,28 @@ class ObserveLedgerOverviewUseCaseTest {
             override fun recent(limit: Int) = flowOf<AppResult<List<RecentTransaction>>>(AppResult.Success(recent))
             override fun postedBetween(start: String, end: String) =
                 flowOf<AppResult<List<PostedTransaction>>>(AppResult.Failure(storage))
+            override fun pendingCount() = flowOf<AppResult<Int>>(AppResult.Success(0))
         }
 
         val result = ObserveLedgerOverviewUseCase(failing)(today).first()
 
         assertTrue(result is AppResult.Failure)
+        assertEquals(storage, (result as AppResult.Failure).error)
+    }
+
+    @Test
+    fun aFailingPendingCountAlsoFailsTheOverview() = runBlocking {
+        val today = ledgerCalendar().apply { set(2025, Calendar.DECEMBER, 31) }
+        val storage = AppError.Storage()
+        val failing = object : LedgerRepository {
+            override fun recent(limit: Int) = flowOf<AppResult<List<RecentTransaction>>>(AppResult.Success(recent))
+            override fun postedBetween(start: String, end: String) =
+                flowOf<AppResult<List<PostedTransaction>>>(AppResult.Success(emptyList()))
+            override fun pendingCount() = flowOf<AppResult<Int>>(AppResult.Failure(storage))
+        }
+
+        val result = ObserveLedgerOverviewUseCase(failing)(today).first()
+
         assertEquals(storage, (result as AppResult.Failure).error)
     }
 }

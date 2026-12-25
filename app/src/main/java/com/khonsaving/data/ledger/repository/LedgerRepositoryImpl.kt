@@ -17,4 +17,6 @@ internal class LedgerRepositoryImpl(database: LedgerDatabase) : LedgerRepository
     override fun postedBetween(start: String, end: String) = dao.postedBetween(start, end).map { rows ->
         rows.map { it.toPostedTransaction() }
     }.asResult()
+
+    override fun pendingCount() = dao.pendingCount().asResult()
 }
