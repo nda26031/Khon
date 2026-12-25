@@ -96,18 +96,19 @@ internal fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onStart:
             )
         }
         Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            KhonButton(stringResource(R.string.welcome_login), onLogin, Modifier.fillMaxWidth())
+            // Thứ tự theo Figma: lối dùng ngay không cần tài khoản nổi bật nhất, rồi tới đăng nhập và tạo tài khoản.
+            KhonButton(stringResource(R.string.welcome_start), onStart, Modifier.fillMaxWidth())
+            KhonButton(
+                stringResource(R.string.welcome_login),
+                onLogin,
+                Modifier.fillMaxWidth(),
+                style = KhonButtonStyle.Secondary,
+            )
             KhonButton(
                 stringResource(R.string.welcome_register),
                 onRegister,
                 Modifier.fillMaxWidth(),
                 style = KhonButtonStyle.Outline,
-            )
-            KhonButton(
-                stringResource(R.string.welcome_start),
-                onStart,
-                Modifier.fillMaxWidth(),
-                style = KhonButtonStyle.Secondary,
             )
         }
     }
