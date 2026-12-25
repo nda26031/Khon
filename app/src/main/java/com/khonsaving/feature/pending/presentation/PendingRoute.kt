@@ -1,5 +1,6 @@
 package com.khonsaving.feature.pending.presentation
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import com.khonsaving.core.ui.component.KhonToastState
 import com.khonsaving.core.ui.component.KhonToastTone
 import com.khonsaving.core.ui.format.formatVnd
 import com.khonsaving.core.ui.format.messageRes
+import com.khonsaving.domain.ledger.model.PendingProblem
 
 @Composable
 internal fun PendingRoute(
@@ -36,8 +38,14 @@ internal fun PendingRoute(
                     )
                     PendingEffect.AlreadyHandled ->
                         messages.show(resources.getString(R.string.pending_toast_already), KhonToastTone.Info)
-                    PendingEffect.Incomplete ->
-                        messages.show(resources.getString(R.string.pending_toast_incomplete), KhonToastTone.Warning)
+                    is PendingEffect.Incomplete -> messages.show(
+                        resources.getString(R.string.pending_toast_incomplete, problemLabels(resources, effect.problems)),
+                        KhonToastTone.Warning,
+                    )
+                    PendingEffect.Updated ->
+                        messages.show(resources.getString(R.string.pending_toast_updated), KhonToastTone.Success)
+                    PendingEffect.Cancelled ->
+                        messages.show(resources.getString(R.string.pending_toast_cancelled), KhonToastTone.Info)
                     is PendingEffect.Failed ->
                         messages.show(resources.getString(effect.error.messageRes()), KhonToastTone.Danger)
                 }
@@ -45,4 +53,15 @@ internal fun PendingRoute(
         }
     }
     PendingScreen(state, model::onIntent, close, openScan)
+}
+
+/** Tên các trường cần sửa, nối bằng dấu phẩy, theo thứ tự cố định để câu thông báo ổn định. */
+internal fun problemLabels(resources: Resources, problems: Set<PendingProblem>): String =
+    PendingProblem.entries.filter { it in problems }.joinToString(", ") { resources.getString(it.labelRes()) }
+
+internal fun PendingProblem.labelRes(): Int = when (this) {
+    PendingProblem.Kind -> R.string.pending_problem_kind
+    PendingProblem.Amount -> R.string.pending_problem_amount
+    PendingProblem.Time -> R.string.pending_problem_time
+    PendingProblem.Category -> R.string.pending_problem_category
 }

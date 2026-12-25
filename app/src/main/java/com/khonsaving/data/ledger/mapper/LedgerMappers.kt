@@ -41,5 +41,7 @@ internal fun PendingRecord.toPendingItem() = PendingItem(
     minuteOfDay = draft.minuteOfDay,
     categoryId = draft.categoryId,
     categoryName = categoryName,
+    categoryKind = categoryKind?.let { name -> EntryKind.entries.firstOrNull { it.name == name } },
+    categoryHidden = categoryHidden,
     title = draft.note.orEmpty(),
 )

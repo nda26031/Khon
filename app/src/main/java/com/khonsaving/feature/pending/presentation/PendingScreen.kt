@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,8 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.KhonBanner
 import com.khonsaving.core.ui.component.KhonBannerTone
@@ -40,6 +45,7 @@ import com.khonsaving.core.ui.component.KhonIcon
 import com.khonsaving.core.ui.component.KhonInlineError
 import com.khonsaving.core.ui.component.KhonSkeletonListRow
 import com.khonsaving.core.ui.component.KhonStatusTag
+import com.khonsaving.core.ui.component.KhonTextField
 import com.khonsaving.core.ui.component.KhonStatusTone
 import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonTextTone
@@ -50,6 +56,7 @@ import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.PendingItem
+import com.khonsaving.domain.ledger.model.PendingProblem
 import com.khonsaving.domain.ledger.model.PendingSource
 
 /** Màn 19 và 20: hộp khoản chờ. Khoản chờ chưa tính vào báo cáo cho tới khi được ghi vào sổ. */
@@ -110,13 +117,13 @@ private fun PendingList(state: PendingState, onIntent: (PendingIntent) -> Unit, 
         if (state.visible.isEmpty()) {
             KhonText(stringResource(R.string.pending_filter_empty), style = KhonType.BodyM, tone = KhonTextTone.Secondary)
         }
-        state.visible.forEach { item -> PendingCard(item) { onIntent(PendingIntent.Open(item.id)) } }
+        state.visible.forEach { item -> PendingCard(item, state.isReady(item)) { onIntent(PendingIntent.Open(item.id)) } }
         KhonBanner(stringResource(R.string.pending_banner), KhonBannerTone.Info)
     }
 }
 
 @Composable
-private fun PendingCard(item: PendingItem, onClick: () -> Unit) {
+private fun PendingCard(item: PendingItem, ready: Boolean, onClick: () -> Unit) {
     val colors = LocalKhonColors.current
     Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(20.dp), shadowElevation = 3.dp) {
         Column(
@@ -151,7 +158,7 @@ private fun PendingCard(item: PendingItem, onClick: () -> Unit) {
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                if (item.complete) {
+                if (ready) {
                     KhonStatusTag(stringResource(R.string.pending_status_waiting), KhonStatusTone.Warning)
                 } else {
                     KhonStatusTag(stringResource(R.string.pending_status_incomplete), KhonStatusTone.Neutral)
@@ -200,50 +207,157 @@ private fun EmptyPending(modifier: Modifier, onScan: () -> Unit) {
 
 @Composable
 private fun PendingSheet(state: PendingState, onIntent: (PendingIntent) -> Unit) {
-    // Giữ khoản vừa mở để nội dung không trống đi giữa chừng lúc bảng đang trượt xuống.
+    // Giữ khoản và bản nháp vừa mở để nội dung không trống đi giữa chừng lúc bảng đang trượt xuống.
     var shown by remember { mutableStateOf<PendingItem?>(null) }
     state.selected?.let { shown = it }
+    var shownEdit by remember { mutableStateOf<PendingEditState?>(null) }
+    state.editing?.let { shownEdit = it }
+    // Chỉ một bảng mở tại một thời điểm: đang sửa thì bảng xem tạm ẩn, sửa xong quay lại đúng khoản đó.
     KhonBottomSheet(
-        visible = state.selected != null,
+        visible = state.selected != null && state.editing == null,
         onDismissRequest = { onIntent(PendingIntent.Dismiss) },
         title = stringResource(R.string.pending_sheet_title),
     ) {
-        shown?.let { item ->
-            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val missing = stringResource(R.string.pending_sheet_missing)
-                SheetRow(
-                    stringResource(R.string.pending_sheet_amount),
-                    item.amountVnd?.let { stringResource(R.string.pending_money, formatVnd(it)) } ?: missing,
-                )
-                SheetRow(
-                    stringResource(R.string.pending_sheet_kind),
-                    when (item.kind) {
-                        EntryKind.EXPENSE -> stringResource(R.string.entry_expense)
-                        EntryKind.INCOME -> stringResource(R.string.entry_income)
-                        null -> missing
-                    },
-                )
-                SheetRow(stringResource(R.string.pending_sheet_category), item.categoryName ?: missing)
-                SheetRow(
-                    stringResource(R.string.pending_sheet_time),
-                    if (item.date != null && item.minuteOfDay != null) dateAndTime(item.date, item.minuteOfDay) else missing,
-                )
-                if (item.title.isNotBlank()) SheetRow(stringResource(R.string.pending_sheet_note), item.title)
-                if (!item.complete) {
-                    KhonText(stringResource(R.string.pending_sheet_incomplete_hint), style = KhonType.LabelS, tone = KhonTextTone.Warning)
-                }
+        shown?.let { item -> SummaryContent(item, state, onIntent) }
+    }
+    KhonBottomSheet(
+        visible = state.editing != null,
+        onDismissRequest = { onIntent(PendingIntent.CloseEdit) },
+        title = stringResource(R.string.pending_edit_title),
+    ) {
+        shownEdit?.let { edit -> EditContent(edit, state, onIntent) }
+    }
+    PendingCancelDialog(state, onIntent)
+}
+
+@Composable
+private fun SummaryContent(item: PendingItem, state: PendingState, onIntent: (PendingIntent) -> Unit) {
+    val problems = state.problemsOf(item)
+    val missing = stringResource(R.string.pending_sheet_missing)
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SheetRow(
+            stringResource(R.string.pending_sheet_amount),
+            item.amountVnd?.let { stringResource(R.string.pending_money, formatVnd(it)) } ?: missing,
+            invalid = PendingProblem.Amount in problems,
+        )
+        SheetRow(
+            stringResource(R.string.pending_sheet_kind),
+            when (item.kind) {
+                EntryKind.EXPENSE -> stringResource(R.string.entry_expense)
+                EntryKind.INCOME -> stringResource(R.string.entry_income)
+                null -> missing
+            },
+            invalid = PendingProblem.Kind in problems,
+        )
+        SheetRow(
+            stringResource(R.string.pending_sheet_category),
+            item.categoryName ?: missing,
+            invalid = PendingProblem.Category in problems,
+        )
+        SheetRow(
+            stringResource(R.string.pending_sheet_time),
+            if (item.date != null && item.minuteOfDay != null) dateAndTime(item.date, item.minuteOfDay) else missing,
+            invalid = PendingProblem.Time in problems,
+        )
+        if (item.title.isNotBlank()) SheetRow(stringResource(R.string.pending_sheet_note), item.title)
+        if (problems.isNotEmpty()) {
+            val labels = PendingProblem.entries.filter { it in problems }.map { stringResource(it.labelRes()) }
+            KhonText(
+                stringResource(R.string.pending_sheet_fix_hint, labels.joinToString(", ")),
+                style = KhonType.LabelS,
+                tone = KhonTextTone.Danger,
+            )
+        }
+        KhonButton(
+            stringResource(R.string.pending_sheet_confirm),
+            { onIntent(PendingIntent.Confirm) },
+            Modifier.fillMaxWidth(),
+            enabled = problems.isEmpty() && !state.busy,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KhonButton(
+                stringResource(R.string.pending_sheet_edit),
+                { onIntent(PendingIntent.StartEdit) },
+                Modifier.weight(1f),
+                style = KhonButtonStyle.Secondary,
+                enabled = !state.busy,
+            )
+            KhonButton(
+                stringResource(R.string.pending_sheet_cancel),
+                { onIntent(PendingIntent.AskCancel) },
+                Modifier.weight(1f),
+                style = KhonButtonStyle.Outline,
+                enabled = !state.busy,
+            )
+        }
+        KhonButton(
+            stringResource(R.string.pending_sheet_later),
+            { onIntent(PendingIntent.Dismiss) },
+            Modifier.fillMaxWidth(),
+            style = KhonButtonStyle.Outline,
+            enabled = !state.busy,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditContent(edit: PendingEditState, state: PendingState, onIntent: (PendingIntent) -> Unit) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KhonChip(stringResource(R.string.entry_expense), edit.kind == EntryKind.EXPENSE, { onIntent(PendingIntent.EditKind(EntryKind.EXPENSE)) })
+            KhonChip(stringResource(R.string.entry_income), edit.kind == EntryKind.INCOME, { onIntent(PendingIntent.EditKind(EntryKind.INCOME)) })
+        }
+        KhonTextField(
+            value = edit.amount,
+            onValueChange = { onIntent(PendingIntent.EditAmount(it)) },
+            label = stringResource(R.string.pending_edit_amount_label),
+            errorMessage = if (PendingProblem.Amount in edit.problems) stringResource(R.string.pending_edit_amount_error) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        KhonText(stringResource(R.string.pending_edit_category), style = KhonType.BodyMStrong)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.categories.filter { it.kind == edit.kind }.forEach { category ->
+                KhonChip(category.name, edit.categoryId == category.id, { onIntent(PendingIntent.EditCategory(category.id)) })
+            }
+        }
+        if (PendingProblem.Category in edit.problems) KhonInlineError(stringResource(R.string.pending_edit_category_error))
+        KhonText(
+            stringResource(R.string.pending_edit_time, dateAndTime(edit.date, edit.minuteOfDay)),
+            style = KhonType.LabelS,
+            tone = KhonTextTone.Secondary,
+        )
+        KhonButton(
+            stringResource(R.string.pending_edit_save),
+            { onIntent(PendingIntent.SaveEdit) },
+            Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+        )
+    }
+}
+
+/** Xác nhận huỷ; huỷ không ghi giao dịch nào nên báo cáo giữ nguyên. */
+@Composable
+private fun PendingCancelDialog(state: PendingState, onIntent: (PendingIntent) -> Unit) {
+    if (state.toCancel == null) return
+    Dialog(onDismissRequest = { onIntent(PendingIntent.DismissCancel) }) {
+        Surface(color = LocalKhonColors.current.surface, shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KhonText(stringResource(R.string.pending_cancel_title), style = KhonType.TitleM)
+                KhonText(stringResource(R.string.pending_cancel_body), tone = KhonTextTone.Secondary, style = KhonType.BodyM)
                 KhonButton(
-                    stringResource(R.string.pending_sheet_confirm),
-                    { onIntent(PendingIntent.Confirm) },
-                    Modifier.fillMaxWidth(),
-                    enabled = item.complete && !state.busy,
+                    stringResource(R.string.pending_cancel_confirm), { onIntent(PendingIntent.ConfirmCancel) },
+                    Modifier.fillMaxWidth(), style = KhonButtonStyle.Danger, enabled = !state.busy,
                 )
                 KhonButton(
-                    stringResource(R.string.pending_sheet_later),
-                    { onIntent(PendingIntent.Dismiss) },
-                    Modifier.fillMaxWidth(),
-                    style = KhonButtonStyle.Outline,
-                    enabled = !state.busy,
+                    stringResource(R.string.pending_cancel_keep), { onIntent(PendingIntent.DismissCancel) },
+                    Modifier.fillMaxWidth(), style = KhonButtonStyle.Outline, enabled = !state.busy,
                 )
             }
         }
@@ -251,9 +365,15 @@ private fun PendingSheet(state: PendingState, onIntent: (PendingIntent) -> Unit)
 }
 
 @Composable
-private fun SheetRow(label: String, value: String) {
+private fun SheetRow(label: String, value: String, invalid: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
         KhonText(label, style = KhonType.BodyM, tone = KhonTextTone.Secondary)
-        KhonText(value, modifier = Modifier.weight(1f).padding(start = 16.dp), style = KhonType.BodyMStrong, textAlign = TextAlign.End)
+        KhonText(
+            value,
+            modifier = Modifier.weight(1f).padding(start = 16.dp),
+            style = KhonType.BodyMStrong,
+            tone = if (invalid) KhonTextTone.Danger else KhonTextTone.Primary,
+            textAlign = TextAlign.End,
+        )
     }
 }

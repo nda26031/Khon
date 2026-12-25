@@ -46,7 +46,7 @@ internal fun ManualEntry.hasValidFields(today: String): Boolean =
         minuteOfDay in 0 until 24 * 60 &&
         date <= today && isLedgerDate(date)
 
-private fun isLedgerDate(date: String): Boolean {
+internal fun isLedgerDate(date: String): Boolean {
     if (!date.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return false
     val (year, month, day) = date.split('-').map(String::toInt)
     return runCatching {

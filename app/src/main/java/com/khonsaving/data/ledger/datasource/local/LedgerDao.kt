@@ -22,6 +22,8 @@ internal data class LedgerRecord(
 internal data class PendingRecord(
     @Embedded val draft: LedgerDraft,
     @ColumnInfo(name = "categoryName") val categoryName: String?,
+    @ColumnInfo(name = "categoryKind") val categoryKind: String?,
+    @ColumnInfo(name = "categoryHidden") val categoryHidden: Boolean,
 )
 
 /** Danh mục kèm số khoản chưa xoá và cờ đã từng được dùng, cho màn quản lý danh mục. */
@@ -155,11 +157,37 @@ internal interface LedgerDao {
     suspend fun draft(id: String): LedgerDraft?
 
     @Query("""
-        SELECT d.*, c.name AS categoryName FROM drafts d LEFT JOIN categories c ON c.id = d.categoryId
+        SELECT d.*, c.name AS categoryName, c.kind AS categoryKind, (c.hiddenAt IS NOT NULL) AS categoryHidden
+        FROM drafts d LEFT JOIN categories c ON c.id = d.categoryId
         WHERE d.state = 'PENDING'
         ORDER BY d.createdAt DESC, d.id DESC
     """)
     fun pending(): Flow<List<PendingRecord>>
+
+    /** Một khoản chờ theo ID ở mọi trạng thái, kèm thông tin danh mục để kiểm tra bằng cùng quy tắc với giao diện. */
+    @Query("""
+        SELECT d.*, c.name AS categoryName, c.kind AS categoryKind, (c.hiddenAt IS NOT NULL) AS categoryHidden
+        FROM drafts d LEFT JOIN categories c ON c.id = d.categoryId
+        WHERE d.id = :id
+    """)
+    suspend fun pendingRecord(id: String): PendingRecord?
+
+    /** Chỉ sửa khi còn đang chờ; giữ nguyên ID, nguồn và thời điểm tạo. */
+    @Query("""
+        UPDATE drafts SET kind = :kind, amountVnd = :amount, transactionDate = :date, minuteOfDay = :minute,
+            categoryId = :categoryId, note = :note, updatedAt = :now
+        WHERE id = :id AND state = 'PENDING'
+    """)
+    suspend fun updatePending(
+        id: String, kind: String, amount: Long, date: String, minute: Int, categoryId: String, note: String, now: Long,
+    ): Int
+
+    /** Chỉ huỷ khi còn đang chờ: dòng trả về là 1 cho đúng lần huỷ đầu tiên. */
+    @Query("""
+        UPDATE drafts SET state = 'CANCELLED', manualSlot = NULL, updatedAt = :now
+        WHERE id = :id AND state = 'PENDING'
+    """)
+    suspend fun cancelPending(id: String, now: Long): Int
 
     @Query("SELECT COUNT(*) FROM drafts WHERE state = 'PENDING'")
     fun pendingCount(): Flow<Int>

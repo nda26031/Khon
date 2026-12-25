@@ -2,12 +2,16 @@ package com.khonsaving
 
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,7 +54,10 @@ class PendingFlowTest {
     private var scenario: ActivityScenario<MainActivity>? = null
 
     @Before
-    fun seedTheAcceptanceSet() = runBlocking {
+    fun seedTheDefaultAcceptanceSet() = seed(pendingAmount = 80_000)
+
+    /** Bộ nghiệm thu: lương 2.000.000, ăn uống 50.000, đi lại 100.000 và một khoản QR chờ (có thể thiếu số tiền). */
+    private fun seed(pendingAmount: Long?): Unit = runBlocking {
         // Chỉ chạy trên sổ thử do KhonTestRunner đặt, không bao giờ đụng sổ thật của người dùng.
         assertNotEquals(LedgerDatabaseFile.DEFAULT_NAME, LedgerDatabaseFile.name)
         val database = openDatabase()
@@ -65,7 +72,7 @@ class PendingFlowTest {
             entries.post(ManualEntry("flow-food", EntryKind.EXPENSE, 50_000, "expense-food", date, minute, "Ăn uống")).ok()
             entries.post(ManualEntry("flow-move", EntryKind.EXPENSE, 100_000, "expense-travel", date, minute, "Đi lại")).ok()
             PendingRepositoryImpl(database).save(
-                NewPending("flow-pending", PendingSource.QR, EntryKind.EXPENSE, 80_000, date, minute, "expense-other", "CAFE ABC"),
+                NewPending("flow-pending", PendingSource.QR, EntryKind.EXPENSE, pendingAmount, date, minute, "expense-other", "CAFE ABC"),
             ).ok()
         } finally {
             database.close()
@@ -152,5 +159,87 @@ class PendingFlowTest {
         assertEquals(0, compose.onAllNodesWithText("CAFE ABC").fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("Quay lại").performClick()
         waitFor("230.000đ")
+    }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+
+    @Test
+    fun aPendingMissingItsAmountIsCompletedThenKeptForLaterSurvivesRelaunchAndIsConfirmedOnce() {
+        // Khoản QR thiếu số tiền: bổ sung 80.000đ, bấm "Để sau", đóng hẳn app, mở lại rồi xác nhận.
+        seed(pendingAmount = null)
+        launch()
+        waitFor("150.000đ")
+        waitForDescription("1 khoản đang chờ")
+
+        tap("Khoản chờ")
+        waitFor("CAFE ABC")
+        compose.onNodeWithText("Chưa có đ").assertDoesNotExist()
+        tap("CAFE ABC")
+        waitFor("Ghi khoản này vào sổ?")
+        // Thiếu số tiền nên chưa ghi được: nút xác nhận bị khoá và có nút Sửa.
+        compose.onNodeWithText("Đã trả, ghi vào sổ").assertIsNotEnabled()
+        compose.onNodeWithText("Cần bổ sung hoặc sửa: Số tiền.").assertIsDisplayed()
+
+        tap("Sửa")
+        waitFor("Bổ sung khoản chờ")
+        compose.onNodeWithContentDescription("Số tiền (đ)").performTextReplacement("80000")
+        tap("Lưu thay đổi")
+        // Lưu xong quay lại bảng xem với số tiền đã bổ sung, nút xác nhận mở khoá.
+        waitFor("Ghi khoản này vào sổ?")
+        waitFor("80.000đ")
+        compose.onNodeWithText("Đã trả, ghi vào sổ").assertIsEnabled()
+        // Chưa xác nhận thì tổng chi chưa đổi.
+        tap("Để sau")
+        waitGone("Ghi khoản này vào sổ?")
+
+        relaunch()
+        waitFor("150.000đ")
+        compose.onAllNodesWithText("150.000đ").assertCountEquals(2)
+        waitForDescription("1 khoản đang chờ")
+        tap("Khoản chờ")
+        waitFor("CAFE ABC")
+        waitFor("80.000đ")
+        tap("CAFE ABC")
+        waitFor("Ghi khoản này vào sổ?")
+        repeat(5) { runCatching { compose.onNodeWithText("Đã trả, ghi vào sổ").performClick() } }
+        waitFor("Không còn khoản nào chờ")
+
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        waitFor("230.000đ")
+        compose.onAllNodesWithText("230.000đ").assertCountEquals(2)
+        compose.onAllNodesWithText("−80.000đ").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("1 khoản đang chờ").assertCountEquals(0)
+    }
+
+    @Test
+    fun cancellingAPendingRemovesItFromTheListAndKeepsTheTotalAt150k() {
+        launch()
+        waitFor("150.000đ")
+        waitForDescription("1 khoản đang chờ")
+
+        tap("Khoản chờ")
+        waitFor("CAFE ABC")
+        tap("CAFE ABC")
+        waitFor("Ghi khoản này vào sổ?")
+        tap("Huỷ khoản")
+        waitFor("Huỷ khoản chờ này?")
+        tap("Huỷ khoản chờ")
+        waitFor("Không còn khoản nào chờ")
+        assertEquals(0, compose.onAllNodesWithText("CAFE ABC").fetchSemanticsNodes().size)
+
+        // Về Trang chủ: huỷ không ghi giao dịch nào nên tổng chi vẫn 150.000đ và huy hiệu biến mất.
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        waitFor("150.000đ")
+        compose.onAllNodesWithText("150.000đ").assertCountEquals(2)
+        compose.onAllNodesWithContentDescription("1 khoản đang chờ").assertCountEquals(0)
+        compose.onAllNodesWithText("−80.000đ").assertCountEquals(0)
+
+        // Mở lại app: khoản đã huỷ không quay lại và tổng vẫn như cũ.
+        relaunch()
+        waitFor("150.000đ")
+        compose.onAllNodesWithText("150.000đ").assertCountEquals(2)
+        compose.onAllNodesWithContentDescription("1 khoản đang chờ").assertCountEquals(0)
+        tap("Khoản chờ")
+        waitFor("Không còn khoản nào chờ")
     }
 }
