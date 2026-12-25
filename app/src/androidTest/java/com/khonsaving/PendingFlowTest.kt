@@ -163,6 +163,71 @@ class PendingFlowTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
+    /** Sổ mới hoàn toàn: chưa có danh mục nào (chưa từng mở Ghi khoản hay Danh mục) và một khoản chờ thiếu tiền và danh mục. */
+    private fun seedFreshLedgerWithAnIncompletePending(): Unit = runBlocking {
+        assertNotEquals(LedgerDatabaseFile.DEFAULT_NAME, LedgerDatabaseFile.name)
+        val database = openDatabase()
+        try {
+            database.clearAllTables()
+            val now = ledgerCalendar()
+            PendingRepositoryImpl(database).save(
+                NewPending("flow-fresh", PendingSource.QR, EntryKind.EXPENSE, null, now.ledgerDate(), now.minuteOfDay(), null, "CAFE ABC"),
+            ).ok()
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun aFreshInstallCanCompleteAPendingMissingItsCategoryWithoutVisitingEntryOrCategoriesFirst() {
+        seedFreshLedgerWithAnIncompletePending()
+        launch()
+        waitForDescription("1 khoản đang chờ")
+
+        tap("Khoản chờ")
+        waitFor("CAFE ABC")
+        tap("CAFE ABC")
+        waitFor("Ghi khoản này vào sổ?")
+        tap("Sửa")
+        waitFor("Bổ sung khoản chờ")
+        // Danh mục mặc định được tạo khi mở Khoản chờ nên bảng sửa có mục để chọn dù sổ vừa mới có.
+        waitFor("Chưa phân loại")
+        compose.onNodeWithContentDescription("Số tiền (đ)").performTextReplacement("80000")
+        tap("Lưu thay đổi")
+        waitFor("Ghi khoản này vào sổ?")
+        compose.onNodeWithText("Đã trả, ghi vào sổ").assertIsEnabled()
+        repeat(3) { runCatching { compose.onNodeWithText("Đã trả, ghi vào sổ").performClick() } }
+        waitFor("Không còn khoản nào chờ")
+
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        waitFor("80.000đ")
+        compose.onAllNodesWithText("−80.000đ").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("1 khoản đang chờ").assertCountEquals(0)
+    }
+
+    @Test
+    fun aPastedAmountOfThirteenDigitsIsReportedAndNeverSavedAsAShorterNumber() {
+        seed(pendingAmount = null)
+        launch()
+        waitForDescription("1 khoản đang chờ")
+        tap("Khoản chờ")
+        waitFor("CAFE ABC")
+        tap("CAFE ABC")
+        waitFor("Ghi khoản này vào sổ?")
+        tap("Sửa")
+        waitFor("Bổ sung khoản chờ")
+
+        compose.onNodeWithContentDescription("Số tiền (đ)").performTextReplacement("1000000000000")
+        waitFor("Số tiền tối đa là 999.999.999.999đ. Chỉnh số tiền để tiếp tục.")
+        tap("Lưu thay đổi")
+        // Vẫn ở bảng sửa và chưa có khoản nào được ghi hay đổi.
+        waitFor("Bổ sung khoản chờ")
+        compose.onAllNodesWithText("100.000.000.000đ").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("Số tiền (đ)").performTextReplacement("-5000")
+        waitFor("Số tiền không được âm.")
+    }
+
     @Test
     fun aPendingMissingItsAmountIsCompletedThenKeptForLaterSurvivesRelaunchAndIsConfirmedOnce() {
         // Khoản QR thiếu số tiền: bổ sung 80.000đ, bấm "Để sau", đóng hẳn app, mở lại rồi xác nhận.

@@ -318,10 +318,19 @@ private fun EditContent(edit: PendingEditState, state: PendingState, onIntent: (
             value = edit.amount,
             onValueChange = { onIntent(PendingIntent.EditAmount(it)) },
             label = stringResource(R.string.pending_edit_amount_label),
-            errorMessage = if (PendingProblem.Amount in edit.problems) stringResource(R.string.pending_edit_amount_error) else null,
+            errorMessage = when (edit.amountIssue) {
+                PendingAmountIssue.Negative -> stringResource(R.string.pending_edit_amount_negative)
+                PendingAmountIssue.TooLarge -> stringResource(R.string.entry_error_limit)
+                PendingAmountIssue.NotPositive -> stringResource(R.string.pending_edit_amount_error)
+                null -> if (PendingProblem.Amount in edit.problems) stringResource(R.string.pending_edit_amount_error) else null
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         KhonText(stringResource(R.string.pending_edit_category), style = KhonType.BodyMStrong)
+        state.categoriesError?.let { error ->
+            KhonInlineError(stringResource(error.messageRes()))
+            KhonButton(stringResource(R.string.entry_retry), { onIntent(PendingIntent.RetryCategories) }, style = KhonButtonStyle.Outline)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.categories.filter { it.kind == edit.kind }.forEach { category ->
                 KhonChip(category.name, edit.categoryId == category.id, { onIntent(PendingIntent.EditCategory(category.id)) })

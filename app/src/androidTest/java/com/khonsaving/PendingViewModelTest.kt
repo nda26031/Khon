@@ -20,6 +20,7 @@ import com.khonsaving.domain.ledger.repository.PendingRepository
 import com.khonsaving.domain.ledger.repository.PendingSaveResult
 import com.khonsaving.domain.ledger.repository.PendingUpdateResult
 import com.khonsaving.domain.ledger.repository.PostResult
+import com.khonsaving.feature.pending.presentation.PendingAmountIssue
 import com.khonsaving.feature.pending.presentation.PendingEffect
 import com.khonsaving.feature.pending.presentation.PendingFilter
 import com.khonsaving.feature.pending.presentation.PendingIntent
@@ -80,15 +81,28 @@ class PendingViewModelTest {
         }
     }
 
-    /** Chỉ [categories] được dùng; các hàm khác của màn Ghi khoản không liên quan tới hộp khoản chờ. */
+    /**
+     * Mô phỏng máy mới: bảng danh mục trống cho tới khi [seedCategories] chạy. Chỉ [categories] và
+     * [seedCategories] được dùng; các hàm khác của màn Ghi khoản không liên quan tới hộp khoản chờ.
+     */
     private class FakeEntries : ManualEntryRepository {
         val list = listOf(
             EntryCategory("expense-food", EntryKind.EXPENSE, "Ăn uống", "food", "food"),
             EntryCategory("expense-other", EntryKind.EXPENSE, "Chưa phân loại", "grid", "other"),
             EntryCategory("income-other", EntryKind.INCOME, "Thu nhập khác", "grid", "other"),
         )
-        override val categories: Flow<AppResult<List<EntryCategory>>> = MutableStateFlow(AppResult.Success(list))
-        override suspend fun seedCategories(): AppResult<Unit> = AppResult.Success(Unit)
+        private val store = MutableStateFlow<AppResult<List<EntryCategory>>>(AppResult.Success(emptyList()))
+        var seeds = 0
+        var seedFailure: AppError? = null
+        var seedGate: CompletableDeferred<Unit>? = null
+        override val categories: Flow<AppResult<List<EntryCategory>>> = store
+        override suspend fun seedCategories(): AppResult<Unit> {
+            seeds++
+            seedGate?.await()
+            seedFailure?.let { return AppResult.Failure(it) }
+            store.value = AppResult.Success(list)
+            return AppResult.Success(Unit)
+        }
         override suspend fun currentDraft(kind: EntryKind): AppResult<String?> = AppResult.Success(null)
         override suspend fun loadDraft(id: String): AppResult<ManualEntry?> = AppResult.Success(null)
         override suspend fun keepDraft(entry: ManualEntry, replace: Boolean): AppResult<KeepDraftResult> = AppResult.Success(KeepDraftResult.Kept)
@@ -99,7 +113,7 @@ class PendingViewModelTest {
         override suspend fun undo(id: String): AppResult<Unit> = AppResult.Success(Unit)
     }
 
-    private fun model(repository: FakeRepository) = PendingViewModel(repository, FakeEntries())
+    private fun model(repository: FakeRepository, entries: FakeEntries = FakeEntries()) = PendingViewModel(repository, entries)
 
     private suspend fun PendingViewModel.await(predicate: (PendingState) -> Boolean): PendingState =
         withTimeout(5_000) { state.first(predicate) }
@@ -294,5 +308,109 @@ class PendingViewModelTest {
         assertEquals(1, repository.cancels)
         assertNull(model.state.value.selectedId)
         assertNull(model.state.value.confirmCancelId)
+    }
+
+    private suspend fun PendingViewModel.openEditor(): PendingViewModel {
+        onIntent(PendingIntent.Open("a"))
+        onIntent(PendingIntent.StartEdit)
+        return this
+    }
+
+    @Test
+    fun pastingThirteenDigitsIsNotTruncatedAndBlocksSavingUntilFixed() = runBlocking {
+        val repository = FakeRepository(listOf(item("a", amount = null, complete = false)))
+        val model = model(repository).ready().openEditor()
+
+        // 1.000.000.000.000đ (13 chữ số): không được cắt về 100.000.000.000đ rồi lưu như một số hợp lệ.
+        model.onIntent(PendingIntent.EditAmount("1000000000000"))
+        assertEquals("1000000000000", model.state.value.editing!!.amount)
+        assertEquals(PendingAmountIssue.TooLarge, model.state.value.editing!!.amountIssue)
+
+        model.onIntent(PendingIntent.SaveEdit)
+        assertTrue(repository.updates.isEmpty())
+        assertEquals(setOf(PendingProblem.Amount), model.state.value.editing!!.problems)
+        assertEquals(PendingAmountIssue.TooLarge, model.state.value.editing!!.amountIssue)
+
+        // Sửa về số hợp lệ thì lỗi biến mất và lưu được.
+        model.onIntent(PendingIntent.EditAmount("80000"))
+        assertNull(model.state.value.editing!!.amountIssue)
+        model.onIntent(PendingIntent.SaveEdit)
+        assertEquals(PendingEffect.Updated, withTimeout(5_000) { model.effect.first() })
+        assertEquals(80_000L, repository.updates.single().second.amountVnd)
+    }
+
+    @Test
+    fun aNegativeAmountIsReportedInsteadOfBeingTurnedIntoAPositiveOne() = runBlocking {
+        val repository = FakeRepository(listOf(item("a", amount = null, complete = false)))
+        val model = model(repository).ready().openEditor()
+
+        model.onIntent(PendingIntent.EditAmount("-5000"))
+        // Ô nhập giữ đúng chữ đã gõ, không âm thầm bỏ dấu trừ.
+        assertEquals("-5000", model.state.value.editing!!.amount)
+        assertEquals(PendingAmountIssue.Negative, model.state.value.editing!!.amountIssue)
+
+        model.onIntent(PendingIntent.SaveEdit)
+        assertTrue(repository.updates.isEmpty())
+        assertEquals(PendingAmountIssue.Negative, model.state.value.editing!!.amountIssue)
+    }
+
+    @Test
+    fun theLargestValidAmountIsAcceptedAndOneMoreIsRejected() = runBlocking {
+        val repository = FakeRepository(listOf(item("a", amount = null, complete = false)))
+        val model = model(repository).ready().openEditor()
+
+        model.onIntent(PendingIntent.EditAmount("999999999999"))
+        assertNull(model.state.value.editing!!.amountIssue)
+        model.onIntent(PendingIntent.EditAmount("1000000000000"))
+        assertEquals(PendingAmountIssue.TooLarge, model.state.value.editing!!.amountIssue)
+        // Số quá dài vẫn được báo là quá lớn, không tràn Long.
+        model.onIntent(PendingIntent.EditAmount("9".repeat(40)))
+        assertEquals(PendingAmountIssue.TooLarge, model.state.value.editing!!.amountIssue)
+
+        model.onIntent(PendingIntent.EditAmount("999999999999"))
+        model.onIntent(PendingIntent.SaveEdit)
+        assertEquals(PendingEffect.Updated, withTimeout(5_000) { model.effect.first() })
+        assertEquals(999_999_999_999L, repository.updates.single().second.amountVnd)
+    }
+
+    @Test
+    fun defaultCategoriesAreCreatedBeforeTheyAreReadOnAFreshInstall() = runBlocking {
+        val entries = FakeEntries()
+        val model = model(FakeRepository(listOf(item("a", amount = null, complete = false))), entries).ready()
+
+        // Bảng danh mục ban đầu trống; màn Khoản chờ tự tạo danh mục mặc định nên bảng sửa có mục để chọn.
+        assertEquals(1, entries.seeds)
+        assertEquals(entries.list, model.state.value.categories)
+        model.onIntent(PendingIntent.Open("a"))
+        model.onIntent(PendingIntent.StartEdit)
+        assertEquals("expense-other", model.state.value.editing!!.categoryId)
+    }
+
+    @Test
+    fun aCategoryFailureShowsAnErrorAndRetryRecovers() = runBlocking {
+        val entries = FakeEntries().also { it.seedFailure = AppError.Storage(RuntimeException("disk")) }
+        val model = model(FakeRepository(listOf(item("a", amount = null, complete = false))), entries)
+        model.await { it.categoriesError != null }
+        assertTrue(model.state.value.categories.isEmpty())
+
+        entries.seedFailure = null
+        model.onIntent(PendingIntent.RetryCategories)
+
+        val recovered = model.await { it.categories.isNotEmpty() }
+        assertNull(recovered.categoriesError)
+        assertEquals(2, entries.seeds)
+    }
+
+    @Test
+    fun categoriesArrivingAfterTheEditorOpensPreselectTheDefault() = runBlocking {
+        val entries = FakeEntries().also { it.seedGate = CompletableDeferred() }
+        val model = model(FakeRepository(listOf(item("a", amount = null, complete = false))), entries)
+        model.await { !it.loading }
+        model.openEditor()
+        assertNull(model.state.value.editing!!.categoryId)
+
+        entries.seedGate!!.complete(Unit)
+
+        assertEquals("expense-other", model.await { it.editing?.categoryId != null }.editing!!.categoryId)
     }
 }

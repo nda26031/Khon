@@ -2,6 +2,7 @@ package com.khonsaving.feature.pending.presentation
 
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.AppResult
 import com.khonsaving.core.result.fold
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.MAX_AMOUNT_VND
@@ -12,6 +13,7 @@ import com.khonsaving.domain.ledger.model.ledgerCalendar
 import com.khonsaving.domain.ledger.model.ledgerDate
 import com.khonsaving.domain.ledger.model.minuteOfDay
 import com.khonsaving.domain.ledger.model.problems
+import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
 import com.khonsaving.domain.ledger.repository.PendingCancelResult
 import com.khonsaving.domain.ledger.repository.PendingConfirmResult
@@ -21,6 +23,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,6 +36,7 @@ internal class PendingViewModel @Inject constructor(
     private val entries: ManualEntryRepository,
 ) : MviViewModel<PendingState, PendingIntent, PendingEffect>(PendingState()) {
     private val reload = MutableStateFlow(0)
+    private val categoriesReload = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
@@ -55,8 +60,21 @@ internal class PendingViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            // Lỗi đọc danh mục chỉ làm trống danh sách chọn khi sửa, không chặn các thao tác khác.
-            entries.categories.collect { result -> result.fold(onSuccess = { setState { copy(categories = it) } }, onFailure = {}) }
+            // Mở Khoản chờ trên máy mới trước khi vào Ghi khoản hay Danh mục thì bảng danh mục còn trống, nên phải
+            // tạo danh mục mặc định trước khi đọc (cùng cách màn Ghi khoản làm). Lỗi chỉ ảnh hưởng bảng sửa và có Thử lại.
+            categoriesReload.flatMapLatest {
+                flow {
+                    val seeded = entries.seedCategories()
+                    if (seeded is AppResult.Failure) emit(AppResult.Failure(seeded.error)) else emitAll(entries.categories)
+                }
+            }.collect { result ->
+                setState {
+                    result.fold(
+                        onSuccess = { list -> copy(categories = list, categoriesError = null, editing = editing?.withDefaultCategory(list)) },
+                        onFailure = { copy(categoriesError = it) },
+                    )
+                }
+            }
         }
     }
 
@@ -76,6 +94,10 @@ internal class PendingViewModel @Inject constructor(
             PendingIntent.AskCancel -> if (!busy && state.value.selected != null) setState { copy(confirmCancelId = selectedId) }
             PendingIntent.ConfirmCancel -> cancel()
             PendingIntent.DismissCancel -> if (!busy) setState { copy(confirmCancelId = null) }
+            PendingIntent.RetryCategories -> {
+                setState { copy(categoriesError = null) }
+                categoriesReload.update { it + 1 }
+            }
             PendingIntent.Retry -> {
                 setState { copy(loading = true, loadError = null) }
                 reload.update { it + 1 }
@@ -117,22 +139,35 @@ internal class PendingViewModel @Inject constructor(
         copy(editing = edit.copy(kind = intent.kind, categoryId = keep ?: fallback, problems = edit.problems - PendingProblem.Category))
     }
 
+    /**
+     * Không cắt cụt hay bỏ dấu của giá trị người dùng dán vào: cắt âm thầm sẽ biến 1.000.000.000.000đ thành
+     * 100.000.000.000đ, một giá trị vẫn hợp lệ và ghi sai tiền; bỏ dấu trừ sẽ biến -5.000đ thành 5.000đ. Ô nhập giữ
+     * đúng chữ đã gõ (chỉ giữ chữ số và dấu trừ), báo lỗi ngay và chặn Lưu cho tới khi người dùng sửa.
+     */
     private fun editAmount(text: String) = setState {
-        val digits = text.filter { it in '0'..'9' }.trimStart('0').take(MAX_AMOUNT_VND.toString().length)
-        copy(editing = editing?.copy(amount = digits, problems = editing.problems - PendingProblem.Amount))
+        val typed = text.filter { it in '0'..'9' || it == '-' }.take(MAX_AMOUNT_CHARS_KEPT)
+        val raw = if ('-' in typed) typed else typed.trimStart('0')
+        val digits = raw.filter { it in '0'..'9' }.trimStart('0')
+        val issue = when {
+            '-' in raw -> PendingAmountIssue.Negative
+            digits.length > MAX_AMOUNT_VND.toString().length || (digits.toLongOrNull() ?: 0) > MAX_AMOUNT_VND -> PendingAmountIssue.TooLarge
+            else -> null
+        }
+        copy(editing = editing?.copy(amount = raw, amountIssue = issue, problems = editing.problems - PendingProblem.Amount))
     }
 
     private fun saveEdit() {
         val current = state.value
         val edit = current.editing ?: return
         if (current.busy) return
-        val amount = edit.amount.toLongOrNull()
+        val amount = edit.amount.filter { it in '0'..'9' }.toLongOrNull()
+        val issue = edit.amountIssue ?: if (amount == null || amount <= 0) PendingAmountIssue.NotPositive else null
         val local = buildSet {
-            if (amount == null || amount !in 1..MAX_AMOUNT_VND) add(PendingProblem.Amount)
+            if (issue != null) add(PendingProblem.Amount)
             if (edit.categoryId == null) add(PendingProblem.Category)
         }
         if (local.isNotEmpty()) {
-            setState { copy(editing = editing?.copy(problems = local)) }
+            setState { copy(editing = editing?.copy(problems = local, amountIssue = issue)) }
             return
         }
         setState { copy(busy = true) }
@@ -160,6 +195,13 @@ internal class PendingViewModel @Inject constructor(
                 onFailure = { sendEffect(PendingEffect.Failed(it)) },
             )
         }
+    }
+
+    /** Danh mục đến sau khi bảng sửa đã mở (máy mới): gợi ý mục mặc định nếu chưa chọn gì. */
+    private fun PendingEditState.withDefaultCategory(list: List<EntryCategory>): PendingEditState {
+        if (categoryId != null) return this
+        val default = kind.defaultCategoryId().takeIf { id -> list.any { it.id == id } } ?: return this
+        return copy(categoryId = default)
     }
 
     private fun confirm() {
@@ -208,3 +250,6 @@ internal class PendingViewModel @Inject constructor(
         }
     }
 }
+
+/** Số ký tự tối đa giữ lại khi gõ hoặc dán: đủ để báo "quá lớn" hay "âm" mà ô nhập không phình vô hạn. */
+private const val MAX_AMOUNT_CHARS_KEPT = 24

@@ -13,6 +13,9 @@ import com.khonsaving.domain.ledger.repository.EntryCategory
 
 internal enum class PendingFilter { All, Qr, Notification }
 
+/** Vì sao số tiền đang gõ chưa dùng được; hiện ngay lúc gõ hoặc dán thay vì âm thầm sửa giá trị. */
+internal enum class PendingAmountIssue { NotPositive, TooLarge, Negative }
+
 /** Bản nháp đang sửa của một khoản chờ; chỉ ghi xuống kho khi bấm Lưu. */
 internal data class PendingEditState(
     val id: String,
@@ -25,6 +28,8 @@ internal data class PendingEditState(
     val title: String,
     /** Trường đang sai sau lần Lưu gần nhất, để hiện lỗi ngay tại trường đó. */
     val problems: Set<PendingProblem> = emptySet(),
+    /** Lỗi của số tiền đang gõ, `null` khi chưa có lỗi. Khác với [problems]: cập nhật ngay theo từng lần gõ. */
+    val amountIssue: PendingAmountIssue? = null,
 )
 
 internal data class PendingState(
@@ -41,6 +46,8 @@ internal data class PendingState(
     val confirmCancelId: String? = null,
     /** Danh mục dùng được để chọn khi sửa. */
     val categories: List<EntryCategory> = emptyList(),
+    /** Lỗi khi tạo hoặc đọc danh mục; `null` nghĩa là đọc được. Bảng sửa hiện nút Thử lại khi có lỗi. */
+    val categoriesError: AppError? = null,
     /** Ngày hôm nay theo giờ Việt Nam, dùng chung quy tắc kiểm tra với kho dữ liệu. */
     val today: String = ledgerCalendar().ledgerDate(),
     /** Đang ghi, sửa hoặc huỷ một khoản: khoá nút để bấm lặp không gửi thêm lệnh. */
@@ -76,6 +83,7 @@ internal sealed interface PendingIntent {
     data object ConfirmCancel : PendingIntent
     data object DismissCancel : PendingIntent
     data object Retry : PendingIntent
+    data object RetryCategories : PendingIntent
 }
 
 internal sealed interface PendingEffect {

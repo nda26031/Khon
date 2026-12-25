@@ -17,6 +17,7 @@ import com.khonsaving.domain.ledger.model.PendingItem
 import com.khonsaving.domain.ledger.model.PendingProblem
 import com.khonsaving.domain.ledger.model.PendingSource
 import com.khonsaving.domain.ledger.repository.EntryCategory
+import com.khonsaving.feature.pending.presentation.PendingAmountIssue
 import com.khonsaving.feature.pending.presentation.PendingEditState
 import com.khonsaving.feature.pending.presentation.PendingFilter
 import com.khonsaving.feature.pending.presentation.PendingIntent
@@ -170,6 +171,32 @@ class PendingScreenTest {
         )
         compose.onNodeWithText("Nhập số tiền lớn hơn 0.").assertIsDisplayed()
         compose.onNodeWithText("Chọn một danh mục.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theEditSheetNamesWhyTheAmountCannotBeUsed() {
+        val edit = editing(setOf(PendingProblem.Amount), "-5000").copy(amountIssue = PendingAmountIssue.Negative)
+        show(PendingState(items = listOf(notification), loading = false, selectedId = "note", categories = categories, editing = edit))
+        compose.onNodeWithText("Số tiền không được âm.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTooLargeAmountShowsTheLimit() {
+        val edit = editing(setOf(PendingProblem.Amount), "1000000000000").copy(amountIssue = PendingAmountIssue.TooLarge)
+        show(PendingState(items = listOf(notification), loading = false, selectedId = "note", categories = categories, editing = edit))
+        compose.onNodeWithText("Số tiền tối đa là 999.999.999.999đ. Chỉnh số tiền để tiếp tục.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCategoryLoadFailureOffersRetryInTheEditSheet() {
+        show(
+            PendingState(
+                items = listOf(notification), loading = false, selectedId = "note", editing = editing(),
+                categoriesError = AppError.Storage(RuntimeException("disk")),
+            ),
+        )
+        compose.onNodeWithText("Thử lại").performClick()
+        assertEquals(listOf(PendingIntent.RetryCategories), intents)
     }
 
     @Test
