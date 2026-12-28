@@ -310,23 +310,13 @@ private fun ScanSheets(
     onPickImage: () -> Unit,
     onManualEntry: () -> Unit,
 ) {
-    val detected = (state.phase as? ScanPhase.Detected)?.result
     val problem = (state.phase as? ScanPhase.Problem)?.problem
     val choices = (state.phase as? ScanPhase.Choosing)?.choices
-    var lastDetected by remember { mutableStateOf(detected) }
     var lastProblem by remember { mutableStateOf(problem) }
     var lastChoices by remember { mutableStateOf(choices) }
-    if (detected != null) lastDetected = detected
     if (problem != null) lastProblem = problem
     if (choices != null) lastChoices = choices
 
-    KhonBottomSheet(
-        visible = detected != null,
-        onDismissRequest = { onIntent(ScanIntent.Dismiss) },
-        title = stringResource(R.string.scan_detected_title),
-    ) {
-        lastDetected?.let { DetectedContent(it, state, onIntent) }
-    }
     KhonBottomSheet(
         visible = choices != null,
         onDismissRequest = { onIntent(ScanIntent.Dismiss) },
@@ -378,65 +368,6 @@ private fun ChoiceContent(choices: List<VietQrPayment>, onIntent: (ScanIntent) -
             onClick = { onIntent(ScanIntent.Dismiss) },
             modifier = Modifier.fillMaxWidth(),
             style = KhonButtonStyle.Outline,
-        )
-    }
-}
-
-@Composable
-private fun DetectedContent(result: ScanDetected, state: ScanState, onIntent: (ScanIntent) -> Unit) {
-    val payment = result.payment
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large).padding(bottom = KhonSpacing.Large),
-        verticalArrangement = Arrangement.spacedBy(KhonSpacing.Medium),
-    ) {
-        ScanField(
-            stringResource(R.string.scan_field_bank),
-            payment.bankName ?: stringResource(R.string.scan_bank_unknown, payment.bankBin),
-        )
-        ScanField(stringResource(R.string.scan_field_account), payment.accountNumber)
-        ScanField(
-            stringResource(R.string.scan_field_amount),
-            payment.amountVnd?.let { stringResource(R.string.pending_money, formatVnd(it)) }
-                ?: stringResource(R.string.scan_amount_missing),
-            muted = payment.amountVnd == null,
-        )
-        ScanField(
-            stringResource(R.string.scan_field_note),
-            payment.note ?: stringResource(R.string.scan_note_missing),
-            muted = payment.note == null,
-        )
-        ScanField(
-            stringResource(R.string.scan_field_name),
-            payment.declaredName ?: stringResource(R.string.scan_name_missing),
-            muted = payment.declaredName == null,
-        )
-        KhonBanner(stringResource(R.string.scan_detected_notice), KhonBannerTone.Info, Modifier.fillMaxWidth())
-        state.saveError?.let { KhonBanner(stringResource(it.messageRes()), KhonBannerTone.Danger, Modifier.fillMaxWidth()) }
-        Spacer(Modifier.height(KhonSpacing.ExtraSmall))
-        KhonButton(
-            label = stringResource(R.string.scan_save),
-            onClick = { onIntent(ScanIntent.Save) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.saving,
-        )
-        KhonButton(
-            label = stringResource(R.string.scan_rescan),
-            onClick = { onIntent(ScanIntent.Dismiss) },
-            modifier = Modifier.fillMaxWidth(),
-            style = KhonButtonStyle.Outline,
-            enabled = !state.saving,
-        )
-    }
-}
-
-@Composable
-private fun ScanField(label: String, value: String, muted: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        KhonText(label, style = KhonType.LabelS, tone = KhonTextTone.Secondary)
-        KhonText(
-            value,
-            style = KhonType.BodyL,
-            tone = if (muted) KhonTextTone.Secondary else KhonTextTone.Primary,
         )
     }
 }

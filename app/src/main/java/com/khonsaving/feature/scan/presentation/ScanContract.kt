@@ -1,6 +1,5 @@
 package com.khonsaving.feature.scan.presentation
 
-import com.khonsaving.core.result.AppError
 import com.khonsaving.domain.qr.model.DamagedReason
 import com.khonsaving.domain.qr.model.UnsupportedReason
 import com.khonsaving.domain.qr.model.VietQrPayment
@@ -17,9 +16,6 @@ internal sealed interface ScanProblem {
     data object ImageUnreadable : ScanProblem
 }
 
-/** Mã hợp lệ vừa đọc, kèm ID khoản chờ dành sẵn để bấm Lưu lặp không tạo hai khoản. */
-internal data class ScanDetected(val payment: VietQrPayment, val pendingId: String)
-
 internal sealed interface ScanPhase {
     /** Đang chờ camera đọc mã; chỉ trong pha này kết quả camera mới được nhận. */
     data object Scanning : ScanPhase
@@ -27,7 +23,12 @@ internal sealed interface ScanPhase {
     /** Đang giải mã ảnh người dùng vừa chọn. */
     data object ReadingImage : ScanPhase
     data class Problem(val problem: ScanProblem) : ScanPhase
-    data class Detected(val result: ScanDetected) : ScanPhase
+
+    /**
+     * Đã đọc được mã hợp lệ và đang chuyển sang màn Thanh toán QR. Khung hình camera trong lúc này bị bỏ qua để
+     * một mã không mở hai màn Thanh toán; về lại màn quét thì chuyển về [Scanning].
+     */
+    data object Opening : ScanPhase
 
     /** Ảnh có từ hai mã VietQR hợp lệ: người dùng chọn một mã. */
     data class Choosing(val choices: List<VietQrPayment>) : ScanPhase
@@ -35,11 +36,8 @@ internal sealed interface ScanPhase {
 
 internal data class ScanState(
     val phase: ScanPhase = ScanPhase.Scanning,
-    val saving: Boolean = false,
     /** Có nhiều mã VietQR hợp lệ trong khung ngắm: nhắc người dùng đưa chỉ một mã vào khung. */
     val crowded: Boolean = false,
-    /** Lỗi lưu khoản chờ gần nhất; hiện ngay trong bảng kết quả để thử lại. */
-    val saveError: AppError? = null,
 )
 
 internal sealed interface ScanIntent {
@@ -52,20 +50,14 @@ internal sealed interface ScanIntent {
     /** Người dùng chọn một ảnh để đọc mã. */
     data class ImagePicked(val uri: String) : ScanIntent
 
+    /** Màn quét hiện lại (ví dụ thoát khỏi màn Thanh toán): sẵn sàng quét mã mới. */
+    data object Resume : ScanIntent
+
     /** Đóng bảng kết quả hoặc lỗi và quay lại quét. */
     data object Dismiss : ScanIntent
-
-    /** Lưu mã vừa đọc thành khoản chờ. */
-    data object Save : ScanIntent
 }
 
 internal sealed interface ScanEffect {
-    /**
-     * Mở danh sách khoản chờ. [alreadyWaiting] là `true` khi khoản này đã nằm sẵn trong danh sách từ trước
-     * (bấm lưu lặp hoặc thử lại sau một lần lưu đã thành công), nên không phải khoản mới.
-     */
-    data class OpenPending(val alreadyWaiting: Boolean) : ScanEffect
-
-    /** Mã này đã được ghi vào sổ hoặc đã huỷ trước đó: không tạo lại khoản chờ và không mở danh sách. */
-    data object AlreadyHandled : ScanEffect
+    /** Đã đọc được một mã VietQR hợp lệ: mở màn Thanh toán QR với phiên [sessionId]. */
+    data class OpenPayment(val sessionId: String) : ScanEffect
 }

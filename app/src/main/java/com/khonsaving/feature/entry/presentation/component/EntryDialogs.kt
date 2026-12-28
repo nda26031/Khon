@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.khonsaving.R
+import com.khonsaving.core.result.AppError
 import com.khonsaving.core.ui.component.CategoryIcon
 import com.khonsaving.core.ui.component.KhonBottomSheet
 import com.khonsaving.core.ui.component.KhonText
@@ -53,7 +54,12 @@ import java.util.Locale
 
 @Composable
 internal fun EntryCategorySheet(
-    state: EntryState,
+    allCategories: List<EntryCategory>,
+    kind: EntryKind,
+    selectedId: String?,
+    busy: Boolean,
+    error: EntryError?,
+    failure: AppError?,
     visible: Boolean,
     dismiss: () -> Unit,
     select: (EntryCategory) -> Unit,
@@ -63,8 +69,8 @@ internal fun EntryCategorySheet(
     var query by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
-    val categories = state.categories.filter { it.kind == state.entry.kind && it.name.contains(query.trim(), ignoreCase = true) }
-    val title = if (state.entry.kind == EntryKind.INCOME) R.string.entry_category_income
+    val categories = allCategories.filter { it.kind == kind && it.name.contains(query.trim(), ignoreCase = true) }
+    val title = if (kind == EntryKind.INCOME) R.string.entry_category_income
         else R.string.entry_category_expense
     val cells: List<EntryCategory?> = categories + listOf(null)
 
@@ -78,7 +84,7 @@ internal fun EntryCategorySheet(
 
     KhonBottomSheet(
         visible = visible,
-        onDismissRequest = { if (!state.busy) dismiss() },
+        onDismissRequest = { if (!busy) dismiss() },
         title = stringResource(title),
     ) {
         Column(
@@ -93,9 +99,9 @@ internal fun EntryCategorySheet(
                     row.forEach { category ->
                         Surface(
                             onClick = { if (category == null) adding = true else select(category) },
-                            enabled = !state.busy,
+                            enabled = !busy,
                             modifier = Modifier.weight(1f).semantics {
-                                if (category != null) selected = category.id == state.entry.categoryId
+                                if (category != null) selected = category.id == selectedId
                             },
                             color = colors.page,
                         ) {
@@ -103,7 +109,7 @@ internal fun EntryCategorySheet(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                CategoryIcon(category?.iconKey, category?.colorKey, 56.dp, category?.id == state.entry.categoryId)
+                                CategoryIcon(category?.iconKey, category?.colorKey, 56.dp, category?.id == selectedId)
                                 KhonText(
                                     category?.name ?: stringResource(R.string.entry_category_new),
                                     style = KhonType.Caption, tone = KhonTextTone.Primary, textAlign = TextAlign.Center,
@@ -126,25 +132,25 @@ internal fun EntryCategorySheet(
 
     if (adding) {
         AlertDialog(
-            onDismissRequest = { if (!state.busy) adding = false },
+            onDismissRequest = { if (!busy) adding = false },
             title = { KhonText(stringResource(R.string.entry_category_new), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
             text = {
                 Column {
                     KhonTextField(
                         name, { name = it }, stringResource(R.string.entry_category_name),
-                        errorMessage = when (state.error) {
+                        errorMessage = when (error) {
                             EntryError.CategoryName -> stringResource(R.string.entry_error_category_name)
                             EntryError.CategoryDuplicate -> stringResource(R.string.entry_error_category_duplicate)
                             else -> null
                         },
                     )
-                    if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
+                    if (error == EntryError.Storage) EntryErrorText(EntryError.Storage, failure)
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = { add(name) },
-                    enabled = !state.busy && name.trim().length in 1..MAX_CATEGORY_LENGTH,
+                    enabled = !busy && name.trim().length in 1..MAX_CATEGORY_LENGTH,
                 ) { KhonText(stringResource(R.string.entry_apply), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) }
             },
             dismissButton = { TextButton(onClick = { adding = false }) { KhonText(stringResource(R.string.entry_cancel), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) } },
@@ -156,39 +162,43 @@ internal fun EntryCategorySheet(
 @Composable
 internal fun EntryDetailsDialog(
     details: EntryDetails,
-    onIntent: (EntryIntent) -> Unit,
+    onDismiss: () -> Unit,
+    onPickDate: () -> Unit,
+    onPickTime: () -> Unit,
+    onChangeNote: (String) -> Unit,
+    onApply: () -> Unit,
 ) {
     val colors = LocalKhonColors.current
     val tooLong = details.note.length > MAX_NOTE_LENGTH
     AlertDialog(
-        onDismissRequest = { onIntent(EntryIntent.DismissDetails) },
+        onDismissRequest = onDismiss,
         title = { KhonText(stringResource(R.string.entry_details), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 KhonListRow(
                     title = stringResource(R.string.entry_date),
                     subtitle = details.date.split('-').asReversed().joinToString("/"),
-                    onClick = { onIntent(EntryIntent.PickDate) },
+                    onClick = onPickDate,
                     icon = { KhonIcon(KhonGlyph.Calendar, null, tint = colors.primary, size = 20.dp) },
                 )
                 KhonListRow(
                     title = stringResource(R.string.entry_time),
                     subtitle = String.format(Locale.ROOT, "%02d:%02d", details.minuteOfDay / 60, details.minuteOfDay % 60),
-                    onClick = { onIntent(EntryIntent.PickTime) },
+                    onClick = onPickTime,
                     icon = { KhonIcon(KhonGlyph.Clock, null, tint = colors.primary, size = 20.dp) },
                 )
                 KhonTextField(
-                    details.note, { onIntent(EntryIntent.ChangeNote(it)) }, stringResource(R.string.entry_note),
+                    details.note, onChangeNote, stringResource(R.string.entry_note),
                     errorMessage = if (tooLong) stringResource(R.string.entry_error_note) else null,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onIntent(EntryIntent.ApplyDetails) }, enabled = !tooLong) {
+            TextButton(onClick = onApply, enabled = !tooLong) {
                 KhonText(stringResource(R.string.entry_apply), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
             }
         },
-        dismissButton = { TextButton(onClick = { onIntent(EntryIntent.DismissDetails) }) { KhonText(stringResource(R.string.entry_cancel), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) } },
+        dismissButton = { TextButton(onClick = onDismiss) { KhonText(stringResource(R.string.entry_cancel), style = LocalTextStyle.current, tone = KhonTextTone.Inherit) } },
         containerColor = colors.surface,
     )
 }

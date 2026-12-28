@@ -2,30 +2,22 @@ package com.khonsaving.feature.scan.presentation
 
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
-import com.khonsaving.core.result.fold
-import com.khonsaving.domain.ledger.model.EntryKind
-import com.khonsaving.domain.ledger.model.NewPending
-import com.khonsaving.domain.ledger.model.PendingSource
-import com.khonsaving.domain.ledger.model.ledgerCalendar
-import com.khonsaving.domain.ledger.model.ledgerDate
-import com.khonsaving.domain.ledger.model.minuteOfDay
-import com.khonsaving.domain.ledger.repository.PendingRepository
-import com.khonsaving.domain.ledger.repository.PendingSaveResult
 import com.khonsaving.domain.qr.model.QrParseResult
+import com.khonsaving.domain.qr.model.VietQrPayment
 import com.khonsaving.domain.qr.repository.QrImageReadResult
 import com.khonsaving.domain.qr.repository.QrImageReader
+import com.khonsaving.domain.qr.repository.QrPaymentSession
 import com.khonsaving.domain.qr.usecase.QrSelection
 import com.khonsaving.domain.qr.usecase.VietQrParser
 import com.khonsaving.domain.qr.usecase.selectQr
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 internal class ScanViewModel @Inject constructor(
     private val images: QrImageReader,
-    private val pending: PendingRepository,
+    private val session: QrPaymentSession,
 ) : MviViewModel<ScanState, ScanIntent, ScanEffect>(ScanState()) {
 
     override fun onIntent(intent: ScanIntent) {
@@ -35,7 +27,7 @@ internal class ScanViewModel @Inject constructor(
             is ScanIntent.ImagePicked -> readImage(intent.uri)
             is ScanIntent.Choose -> choose(intent.index)
             ScanIntent.Dismiss -> dismiss()
-            ScanIntent.Save -> save()
+            ScanIntent.Resume -> if (state.value.phase is ScanPhase.Opening) setState { copy(phase = ScanPhase.Scanning) }
         }
     }
 
@@ -50,20 +42,30 @@ internal class ScanViewModel @Inject constructor(
 
     private fun handle(raw: String) {
         val next = when (val parsed = VietQrParser.parse(raw)) {
-            is QrParseResult.Valid ->
-                ScanPhase.Detected(ScanDetected(parsed.payment, pendingId = UUID.randomUUID().toString()))
+            is QrParseResult.Valid -> {
+                openPayment(parsed.payment)
+                return
+            }
             is QrParseResult.Damaged -> ScanPhase.Problem(ScanProblem.Damaged(parsed.reason))
             is QrParseResult.Unsupported -> ScanPhase.Problem(ScanProblem.Unsupported(parsed.reason))
         }
-        setState { copy(phase = next, saving = false, saveError = null, crowded = false) }
+        setState { copy(phase = next, crowded = false) }
+    }
+
+    /**
+     * Mã hợp lệ: giữ nó trong phiên (bộ nhớ) rồi mở màn Thanh toán QR. Màn quét dừng nhận mã ([ScanPhase.Opening])
+     * cho tới khi hiện lại, để camera không mở thêm màn Thanh toán khác cho cùng một mã.
+     */
+    private fun openPayment(payment: VietQrPayment) {
+        val sessionId = session.open(payment)
+        setState { copy(phase = ScanPhase.Opening, crowded = false) }
+        viewModelScope.launch { sendEffect(ScanEffect.OpenPayment(sessionId)) }
     }
 
     private fun choose(index: Int) {
         val choices = (state.value.phase as? ScanPhase.Choosing)?.choices ?: return
         val payment = choices.getOrNull(index) ?: return
-        setState {
-            copy(phase = ScanPhase.Detected(ScanDetected(payment, pendingId = UUID.randomUUID().toString())), saveError = null)
-        }
+        openPayment(payment)
     }
 
     private fun readImage(uri: String) {
@@ -85,49 +87,7 @@ internal class ScanViewModel @Inject constructor(
 
     private fun dismiss() {
         val current = state.value
-        if (current.saving || current.phase is ScanPhase.ReadingImage || current.phase is ScanPhase.Scanning) return
-        setState { copy(phase = ScanPhase.Scanning, saveError = null, crowded = false) }
-    }
-
-    private fun save() {
-        val current = state.value
-        val detected = (current.phase as? ScanPhase.Detected)?.result ?: return
-        if (current.saving) return
-        setState { copy(saving = true, saveError = null) }
-        viewModelScope.launch {
-            val now = ledgerCalendar()
-            val payment = detected.payment
-            // Chỉ lưu những gì mã có. Danh mục để trống cho người dùng chọn khi xác nhận; không lưu số tài khoản.
-            val item = NewPending(
-                id = detected.pendingId,
-                source = PendingSource.QR,
-                kind = EntryKind.EXPENSE,
-                amountVnd = payment.amountVnd,
-                date = now.ledgerDate(),
-                minuteOfDay = now.minuteOfDay(),
-                categoryId = null,
-                title = payment.declaredName ?: payment.note.orEmpty(),
-            )
-            pending.save(item).fold(
-                onSuccess = { result ->
-                    // Phân biệt kết quả nghiệp vụ: chỉ khoản đang chờ mới đưa người dùng tới danh sách khoản chờ.
-                    when (result) {
-                        is PendingSaveResult.Created -> {
-                            setState { copy(saving = false) }
-                            sendEffect(ScanEffect.OpenPending(alreadyWaiting = false))
-                        }
-                        is PendingSaveResult.AlreadyPending -> {
-                            setState { copy(saving = false) }
-                            sendEffect(ScanEffect.OpenPending(alreadyWaiting = true))
-                        }
-                        PendingSaveResult.AlreadyHandled -> {
-                            setState { copy(phase = ScanPhase.Scanning, saving = false, saveError = null) }
-                            sendEffect(ScanEffect.AlreadyHandled)
-                        }
-                    }
-                },
-                onFailure = { error -> setState { copy(saving = false, saveError = error) } },
-            )
-        }
+        if (current.phase is ScanPhase.ReadingImage || current.phase is ScanPhase.Scanning || current.phase is ScanPhase.Opening) return
+        setState { copy(phase = ScanPhase.Scanning, crowded = false) }
     }
 }

@@ -1,0 +1,272 @@
+package com.khonsaving.feature.payment.presentation
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.khonsaving.R
+import com.khonsaving.core.ui.component.CategoryIcon
+import com.khonsaving.core.ui.component.KhonBanner
+import com.khonsaving.core.ui.component.KhonBannerTone
+import com.khonsaving.core.ui.component.KhonBottomSheet
+import com.khonsaving.core.ui.component.KhonButton
+import com.khonsaving.core.ui.component.KhonButtonStyle
+import com.khonsaving.core.ui.component.KhonGlyph
+import com.khonsaving.core.ui.component.KhonHeader
+import com.khonsaving.core.ui.component.KhonHeaderIconAction
+import com.khonsaving.core.ui.component.KhonIcon
+import com.khonsaving.core.ui.component.KhonKeypad
+import com.khonsaving.core.ui.component.KhonListRow
+import com.khonsaving.core.ui.component.KhonLoadingDialog
+import com.khonsaving.core.ui.component.KhonText
+import com.khonsaving.core.ui.component.KhonTextTone
+import com.khonsaving.core.ui.format.dateAndTime
+import com.khonsaving.core.ui.format.formatAccount
+import com.khonsaving.core.ui.format.formatVnd
+import com.khonsaving.core.ui.theme.KhonSpacing
+import com.khonsaving.core.ui.theme.KhonType
+import com.khonsaving.core.ui.theme.LocalKhonColors
+import com.khonsaving.domain.bank.model.PaymentApp
+import com.khonsaving.domain.ledger.model.EntryKind
+import com.khonsaving.feature.bank.presentation.bankLogoOf
+import com.khonsaving.feature.entry.presentation.EntryError
+import com.khonsaving.feature.entry.presentation.EntryErrorText
+import com.khonsaving.feature.entry.presentation.component.EntryCategorySheet
+import com.khonsaving.feature.entry.presentation.component.EntryDetailsDialog
+
+/** Chữ phụ trên nền hero theo Figma (`text/on-hero-muted`); theme chưa có token riêng cho màu này. */
+private val HeroMuted = Color(0xFFD5EFE5)
+
+/** Màn Thanh toán QR: kiểm tra thông tin đọc từ mã, sửa số tiền, danh mục, ghi chú và thời gian rồi chọn app để trả. */
+@Composable
+internal fun PaymentScreen(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
+    val colors = LocalKhonColors.current
+    val category = state.categories.find { it.id == state.categoryId }
+    val amountError = state.error?.takeIf { it == EntryError.AmountRequired || it == EntryError.AmountLimit }
+    Column(Modifier.fillMaxSize().padding(bottom = 16.dp)) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            KhonHeader(
+                label = stringResource(R.string.payment_title),
+                leftIcon = KhonHeaderIconAction(KhonGlyph.Close, stringResource(R.string.entry_close)) {
+                    onIntent(PaymentIntent.Close)
+                },
+            )
+            state.recipient?.let { RecipientCard(it) }
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                KhonText(
+                    stringResource(R.string.entry_money_display, formatVnd(state.amountVnd)),
+                    color = if (amountError == null) colors.text else colors.danger,
+                    style = if (state.amountVnd >= 100_000_000L) KhonType.DisplayL else KhonType.DisplayXL,
+                    textAlign = TextAlign.Center,
+                )
+                if (amountError != null) EntryErrorText(amountError)
+            }
+            Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    KhonListRow(
+                        title = stringResource(R.string.entry_category),
+                        value = category?.name ?: stringResource(R.string.entry_choose_category),
+                        onClick = if (state.saving) null else ({ onIntent(PaymentIntent.OpenCategories) }),
+                        icon = { CategoryIcon(category?.iconKey, category?.colorKey, 40.dp) },
+                    )
+                    HorizontalDivider(color = colors.border)
+                    KhonListRow(
+                        title = stringResource(R.string.entry_note),
+                        value = state.note.ifBlank { stringResource(R.string.payment_note_empty) },
+                        onClick = if (state.saving) null else ({ onIntent(PaymentIntent.OpenDetails) }),
+                        icon = { KhonIcon(KhonGlyph.Edit, null, tint = colors.primary, size = 20.dp) },
+                    )
+                    HorizontalDivider(color = colors.border)
+                    KhonListRow(
+                        title = stringResource(R.string.payment_time),
+                        value = if (state.date.isEmpty()) "" else dateAndTime(state.date, state.minuteOfDay),
+                        onClick = if (state.saving) null else ({ onIntent(PaymentIntent.OpenDetails) }),
+                        icon = { KhonIcon(KhonGlyph.Calendar, null, tint = colors.primary, size = 20.dp) },
+                    )
+                }
+            }
+            if (state.error == EntryError.Storage) EntryErrorText(EntryError.Storage, state.failure)
+        }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            KhonKeypad(
+                onDigit = { onIntent(PaymentIntent.EnterDigits(it)) },
+                onBackspace = { onIntent(PaymentIntent.Backspace) },
+                enabled = !state.saving,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KhonButton(
+                    label = state.selectedApp?.let { stringResource(R.string.payment_app_chip, it.initials) }
+                        ?: stringResource(R.string.payment_app_chip, stringResource(R.string.payment_pick_app)),
+                    onClick = { onIntent(PaymentIntent.OpenApps) },
+                    modifier = Modifier.width(104.dp),
+                    style = KhonButtonStyle.Secondary,
+                    enabled = !state.saving && !state.loading,
+                )
+                KhonButton(
+                    label = stringResource(R.string.payment_transfer),
+                    onClick = { onIntent(PaymentIntent.Transfer) },
+                    modifier = Modifier.weight(1f),
+                    enabled = state.canTransfer,
+                )
+            }
+        }
+    }
+
+    EntryCategorySheet(
+        allCategories = state.categories,
+        kind = EntryKind.EXPENSE,
+        selectedId = state.categoryId,
+        busy = state.saving,
+        error = state.error,
+        failure = state.failure,
+        visible = state.sheet == PaymentSheet.Categories,
+        dismiss = { onIntent(PaymentIntent.DismissSheet) },
+        select = { onIntent(PaymentIntent.ChooseCategory(it.id)) },
+        add = { onIntent(PaymentIntent.AddCategory(it)) },
+    )
+    AppsSheet(state, onIntent)
+    state.details?.let { details ->
+        EntryDetailsDialog(
+            details = details,
+            onDismiss = { onIntent(PaymentIntent.DismissDetails) },
+            onPickDate = { onIntent(PaymentIntent.PickDate) },
+            onPickTime = { onIntent(PaymentIntent.PickTime) },
+            onChangeNote = { onIntent(PaymentIntent.ChangeNote(it)) },
+            onApply = { onIntent(PaymentIntent.ApplyDetails) },
+        )
+    }
+    if (state.saving) KhonLoadingDialog(stringResource(R.string.payment_saving))
+}
+
+/** Thẻ người nhận. Tên do mã tự khai nên luôn ghi "chưa xác minh"; mã không có tên thì không tự điền. */
+@Composable
+private fun RecipientCard(recipient: PaymentRecipient) {
+    val colors = LocalKhonColors.current
+    val bank = recipient.bankName ?: stringResource(R.string.payment_bank_unknown, recipient.bankBin)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(colors.hero, colors.heroEnd)))
+            .padding(16.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        KhonText(
+            stringResource(R.string.payment_recipient_label),
+            style = KhonType.LabelS,
+            color = HeroMuted,
+        )
+        KhonText(
+            recipient.name ?: stringResource(R.string.payment_recipient_no_name),
+            style = KhonType.TitleM,
+            tone = KhonTextTone.OnHero,
+        )
+        KhonText(
+            stringResource(R.string.payment_bank_account, bank, formatAccount(recipient.accountNumber)),
+            style = KhonType.BodyM,
+            color = HeroMuted,
+        )
+    }
+}
+
+/** Bảng "Trả bằng app nào?" liệt kê các app đã bật ở "Ngân hàng sử dụng". */
+@Composable
+private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
+    val colors = LocalKhonColors.current
+    KhonBottomSheet(
+        visible = state.sheet == PaymentSheet.Apps,
+        onDismissRequest = { onIntent(PaymentIntent.DismissSheet) },
+        title = stringResource(R.string.payment_apps_title),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large).padding(bottom = KhonSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(KhonSpacing.Medium),
+        ) {
+            KhonText(stringResource(R.string.payment_apps_hint), style = KhonType.BodyM, tone = KhonTextTone.Secondary)
+            if (state.apps.isEmpty()) KhonBanner(stringResource(R.string.payment_apps_none), KhonBannerTone.Info, Modifier.fillMaxWidth())
+            Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    state.apps.forEach { app ->
+                        KhonListRow(
+                            title = app.label,
+                            subtitle = stringResource(
+                                if (app.openAppOnly) R.string.payment_app_open_only else R.string.payment_app_autofill,
+                            ),
+                            value = if (app.id == state.selectedAppId) stringResource(R.string.payment_app_selected) else null,
+                            onClick = { onIntent(PaymentIntent.ChooseApp(app.id)) },
+                            showChevron = false,
+                            icon = { AppLogo(app) },
+                        )
+                        HorizontalDivider(color = colors.border)
+                    }
+                    KhonListRow(
+                        title = stringResource(R.string.payment_app_other),
+                        subtitle = stringResource(R.string.payment_app_other_hint),
+                        onClick = { onIntent(PaymentIntent.ChooseOtherApp) },
+                        showChevron = false,
+                        icon = { KhonIcon(KhonGlyph.Wallet, null, tint = colors.primary, size = 20.dp, modifier = Modifier.logoBox()) },
+                    )
+                }
+            }
+            KhonButton(
+                label = stringResource(R.string.payment_later),
+                onClick = { onIntent(PaymentIntent.Later) },
+                modifier = Modifier.fillMaxWidth(),
+                style = KhonButtonStyle.Secondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Modifier.logoBox(): Modifier =
+    size(40.dp).clip(CircleShape).background(LocalKhonColors.current.soft).padding(10.dp)
+
+@Composable
+private fun AppLogo(app: PaymentApp) {
+    val colors = LocalKhonColors.current
+    val logo = bankLogoOf(app.id)
+    if (logo != null) {
+        Image(
+            painterResource(logo),
+            contentDescription = null,
+            modifier = Modifier.size(40.dp).clip(CircleShape).border(1.dp, colors.border, CircleShape),
+        )
+    } else {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(colors.soft), contentAlignment = Alignment.Center) {
+            KhonText(app.initials, style = KhonType.LabelS, tone = KhonTextTone.Brand)
+        }
+    }
+}
