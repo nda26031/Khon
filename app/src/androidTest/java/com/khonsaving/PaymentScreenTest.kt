@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.khonsaving.core.result.AppError
 import com.khonsaving.core.ui.theme.KhonTheme
+import com.khonsaving.domain.bank.model.HandoffSupport
 import com.khonsaving.domain.bank.model.PaymentAppCatalog
 import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.model.EntryKind
@@ -42,6 +43,7 @@ class PaymentScreenTest {
         recipient = PaymentRecipient("TRAN MINH ANH", "VietinBank", "970415", "10203344556"),
         amountVnd = 95_000,
         note = "Tien com trua",
+        transferContent = "DH4821",
         date = "2026-12-28",
         minuteOfDay = 10 * 60 + 38,
         categories = listOf(EntryCategory("expense-food", EntryKind.EXPENSE, "Ăn uống", "food", "food")),
@@ -77,6 +79,23 @@ class PaymentScreenTest {
         compose.onNodeWithText("Tien com trua").assertIsDisplayed()
         compose.onNodeWithText("MB ▾").assertIsDisplayed()
         compose.onNodeWithText("Chuyển khoản").assertIsEnabled()
+    }
+
+    @Test
+    fun theTransferContentOfTheCodeIsShownSeparatelyFromThePersonalNote() {
+        show()
+        compose.onNodeWithText("Nội dung chuyển khoản").assertIsDisplayed()
+        compose.onNodeWithText("DH4821").assertIsDisplayed()
+        compose.onNodeWithText("Tien com trua").assertIsDisplayed()
+        // Hàng nội dung chuyển khoản chỉ đọc, bấm vào không mở gì.
+        compose.onNodeWithText("DH4821").performClick()
+        assertEquals(emptyList<PaymentIntent>(), intents)
+    }
+
+    @Test
+    fun withoutTransferContentOnlyTheNoteRowIsShown() {
+        show(base.copy(transferContent = ""))
+        compose.onNodeWithText("Nội dung chuyển khoản").assertDoesNotExist()
     }
 
     @Test
@@ -126,11 +145,24 @@ class PaymentScreenTest {
         compose.onNodeWithText("Danh sách ví dụ, chưa kiểm chứng khả năng từng app.").assertIsDisplayed()
         compose.onNodeWithText("MB Bank").assertIsDisplayed()
         compose.onNodeWithText("Đang chọn").assertIsDisplayed()
-        compose.onAllNodesWithText("Điền sẵn thông tin").onFirst().assertIsDisplayed()
+        // Chưa kiểm chứng app nào nên không app nào được hứa là "điền sẵn".
+        compose.onAllNodesWithText("Chưa kiểm chứng").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Điền sẵn thông tin").assertDoesNotExist()
         compose.onNodeWithText("BIDV").assertIsDisplayed()
         compose.onNodeWithText("App khác").assertIsDisplayed()
         compose.onNodeWithText("Sao chép rồi tự mở").assertIsDisplayed()
         compose.onNodeWithText("Để sau, giữ khoản chờ").assertIsDisplayed()
+    }
+
+    @Test
+    fun aVerifiedAppShowsItsRealHandoffAndTheListScrollsSoLaterStaysReachable() {
+        val many = (1..14).map { mb.copy(id = "APP$it", label = "Ngân hàng $it", handoff = HandoffSupport.OpenAndCopy) }
+        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb.copy(handoff = HandoffSupport.Autofill)) + many, selectedAppId = "MB"))
+        compose.onNodeWithText("Điền sẵn thông tin").assertIsDisplayed()
+        compose.onAllNodesWithText("Mở app và tự dán").onFirst().assertIsDisplayed()
+        // Nhiều app thì nút "Để sau" vẫn hiện, không bị đẩy ra ngoài vùng chạm.
+        compose.onNodeWithText("Để sau, giữ khoản chờ").assertIsDisplayed().performClick()
+        assertEquals(listOf(PaymentIntent.Later), intents)
     }
 
     @Test

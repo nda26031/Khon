@@ -10,6 +10,8 @@ internal data class PaymentApp(
     val initials: String,
     /** True khi chưa có bằng chứng app điền sẵn được; app chỉ được mở. */
     val openAppOnly: Boolean = true,
+    /** Khả năng bàn giao thông tin sang app; chỉ khác [HandoffSupport.Unverified] sau khi đã thử thật (F09). */
+    val handoff: HandoffSupport = HandoffSupport.Unverified,
     /** Chỉ có ở app người dùng thêm từ máy; mục trong danh mục có sẵn thì rỗng. */
     val packageName: String? = null,
 ) {
@@ -38,4 +40,19 @@ internal data class PaymentApp(
             }
         }
     }
+}
+
+/** Mức hỗ trợ bàn giao thông tin thanh toán sang app; mặc định chưa kiểm chứng nên giao diện không hứa điều gì. */
+internal enum class HandoffSupport {
+    /** Chưa thử trên app thật. */
+    Unverified,
+
+    /** App tự điền số tài khoản, số tiền và nội dung. */
+    Autofill,
+
+    /** Khôn mở app và dán thông tin từng mục. */
+    OpenAndCopy,
+
+    /** Chỉ sao chép thông tin, người dùng tự mở và dán. */
+    CopyOnly,
 }

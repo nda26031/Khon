@@ -97,7 +97,8 @@ internal class PaymentViewModel @Inject constructor(
                 recipient = PaymentRecipient(found.declaredName, found.bankName, found.bankBin, found.accountNumber),
                 // Mã có sẵn số tiền thì điền sẵn và vẫn cho sửa; mã tĩnh để người dùng tự nhập.
                 amountVnd = found.amountVnd ?: 0,
-                note = found.note.orEmpty(),
+                // Nội dung chuyển khoản giữ riêng; ghi chú cá nhân bắt đầu trống.
+                transferContent = found.note.orEmpty(),
                 date = now.ledgerDate(),
                 minuteOfDay = now.minuteOfDay(),
             )
@@ -182,11 +183,7 @@ internal class PaymentViewModel @Inject constructor(
     private fun chooseApp(appId: String) {
         val current = state.value
         if (current.saving || current.apps.none { it.id == appId }) return
-        // Chọn app trong bảng là đi tiếp luôn; số tiền phải hợp lệ như khi bấm "Chuyển khoản".
-        if (current.amountVnd <= 0) {
-            setState { copy(selectedAppId = appId, sheet = PaymentSheet.None, error = EntryError.AmountRequired) }
-            return
-        }
+        // Chọn app trong bảng là đi tiếp luôn; việc kiểm tra số tiền nằm chung trong save().
         setState { copy(selectedAppId = appId) }
         save(PaymentNext.OpenApp(appId))
     }
@@ -195,6 +192,15 @@ internal class PaymentViewModel @Inject constructor(
         val current = state.value
         val paid = payment ?: return
         if (current.saving || current.loading) return
+        // Một cửa kiểm tra cho "Chuyển khoản", chọn app và "App khác"; chỉ "Để sau" được thiếu số tiền.
+        if (current.amountInvalid) {
+            setState { copy(sheet = PaymentSheet.None) }
+            return
+        }
+        if (next !is PaymentNext.Later && current.amountVnd <= 0) {
+            setState { copy(sheet = PaymentSheet.None, error = EntryError.AmountRequired) }
+            return
+        }
         setState { copy(saving = true, sheet = PaymentSheet.None, error = null, failure = null) }
         viewModelScope.launch {
             // Chỉ lưu những gì cần cho khoản chờ. Số tiền 0 thì để trống cho người dùng bổ sung sau ("Để sau").
@@ -206,7 +212,8 @@ internal class PaymentViewModel @Inject constructor(
                 date = current.date,
                 minuteOfDay = current.minuteOfDay,
                 categoryId = current.categoryId,
-                title = current.note.trim().ifEmpty { paid.declaredName.orEmpty() },
+                // Tiêu đề ưu tiên ghi chú cá nhân, rồi tới nội dung chuyển khoản, rồi tên người nhận tự khai.
+                title = current.note.trim().ifEmpty { current.transferContent.trim() }.ifEmpty { paid.declaredName.orEmpty() },
             )
             pending.save(item).fold(
                 onSuccess = { result ->

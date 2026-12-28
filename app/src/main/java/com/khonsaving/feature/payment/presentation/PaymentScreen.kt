@@ -52,6 +52,7 @@ import com.khonsaving.core.ui.format.formatVnd
 import com.khonsaving.core.ui.theme.KhonSpacing
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
+import com.khonsaving.domain.bank.model.HandoffSupport
 import com.khonsaving.domain.bank.model.PaymentApp
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.feature.bank.presentation.bankLogoOf
@@ -102,6 +103,16 @@ internal fun PaymentScreen(state: PaymentState, onIntent: (PaymentIntent) -> Uni
                         icon = { CategoryIcon(category?.iconKey, category?.colorKey, 40.dp) },
                     )
                     HorizontalDivider(color = colors.border)
+                    if (state.transferContent.isNotBlank()) {
+                        KhonListRow(
+                            title = stringResource(R.string.payment_transfer_content),
+                            value = state.transferContent,
+                            onClick = null,
+                            showChevron = false,
+                            icon = { KhonIcon(KhonGlyph.Wallet, null, tint = colors.primary, size = 20.dp) },
+                        )
+                        HorizontalDivider(color = colors.border)
+                    }
                     KhonListRow(
                         title = stringResource(R.string.entry_note),
                         value = state.note.ifBlank { stringResource(R.string.payment_note_empty) },
@@ -216,28 +227,29 @@ private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
         ) {
             KhonText(stringResource(R.string.payment_apps_hint), style = KhonType.BodyM, tone = KhonTextTone.Secondary)
             if (state.apps.isEmpty()) KhonBanner(stringResource(R.string.payment_apps_none), KhonBannerTone.Info, Modifier.fillMaxWidth())
-            Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    state.apps.forEach { app ->
+            // Danh sách cuộn riêng để nút "Để sau" luôn nằm trong tầm chạm dù bật nhiều app hay chữ lớn.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        state.apps.forEach { app ->
+                            KhonListRow(
+                                title = app.label,
+                                subtitle = stringResource(handoffLabel(app.handoff)),
+                                value = if (app.id == state.selectedAppId) stringResource(R.string.payment_app_selected) else null,
+                                onClick = { onIntent(PaymentIntent.ChooseApp(app.id)) },
+                                showChevron = false,
+                                icon = { AppLogo(app) },
+                            )
+                            HorizontalDivider(color = colors.border)
+                        }
                         KhonListRow(
-                            title = app.label,
-                            subtitle = stringResource(
-                                if (app.openAppOnly) R.string.payment_app_open_only else R.string.payment_app_autofill,
-                            ),
-                            value = if (app.id == state.selectedAppId) stringResource(R.string.payment_app_selected) else null,
-                            onClick = { onIntent(PaymentIntent.ChooseApp(app.id)) },
+                            title = stringResource(R.string.payment_app_other),
+                            subtitle = stringResource(R.string.payment_app_other_hint),
+                            onClick = { onIntent(PaymentIntent.ChooseOtherApp) },
                             showChevron = false,
-                            icon = { AppLogo(app) },
+                            icon = { KhonIcon(KhonGlyph.Wallet, null, tint = colors.primary, size = 20.dp, modifier = Modifier.logoBox()) },
                         )
-                        HorizontalDivider(color = colors.border)
                     }
-                    KhonListRow(
-                        title = stringResource(R.string.payment_app_other),
-                        subtitle = stringResource(R.string.payment_app_other_hint),
-                        onClick = { onIntent(PaymentIntent.ChooseOtherApp) },
-                        showChevron = false,
-                        icon = { KhonIcon(KhonGlyph.Wallet, null, tint = colors.primary, size = 20.dp, modifier = Modifier.logoBox()) },
-                    )
                 }
             }
             KhonButton(
@@ -248,6 +260,14 @@ private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
             )
         }
     }
+}
+
+/** Chỉ nói "điền sẵn" khi đã kiểm chứng trên app thật; còn lại ghi đúng là chưa kiểm chứng. */
+private fun handoffLabel(support: HandoffSupport): Int = when (support) {
+    HandoffSupport.Unverified -> R.string.payment_app_unverified
+    HandoffSupport.Autofill -> R.string.payment_app_autofill
+    HandoffSupport.OpenAndCopy -> R.string.payment_app_open_and_copy
+    HandoffSupport.CopyOnly -> R.string.payment_app_copy_only
 }
 
 @Composable

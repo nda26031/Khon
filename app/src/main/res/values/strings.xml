@@ -375,7 +375,10 @@
     <string name="payment_apps_none">Bạn chưa chọn ngân hàng nào ở Cài đặt. Bạn vẫn có thể dùng App khác hoặc để sau.</string>
     <string name="payment_app_selected">Đang chọn</string>
     <string name="payment_app_autofill">Điền sẵn thông tin</string>
-    <string name="payment_app_open_only">Mở app, bạn tự dán</string>
+    <string name="payment_app_unverified">Chưa kiểm chứng</string>
+    <string name="payment_app_open_and_copy">Mở app và tự dán</string>
+    <string name="payment_app_copy_only">Sao chép thông tin</string>
+    <string name="payment_transfer_content">Nội dung chuyển khoản</string>
     <string name="payment_app_other">App khác</string>
     <string name="payment_app_other_hint">Sao chép rồi tự mở</string>
     <string name="payment_later">Để sau, giữ khoản chờ</string>

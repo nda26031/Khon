@@ -112,7 +112,9 @@ class PaymentViewModelTest {
         assertEquals("0123456789", recipient.accountNumber)
         assertNotNull(recipient.bankName)
         assertEquals(80_000L, state.amountVnd)
-        assertEquals("Tien an trua", state.note)
+        // Nội dung chuyển khoản giữ riêng; ghi chú cá nhân bắt đầu trống.
+        assertEquals("Tien an trua", state.transferContent)
+        assertEquals("", state.note)
         assertEquals("expense-other", state.categoryId)
         assertTrue(state.date.matches(Regex("""\d{4}-\d{2}-\d{2}""")))
         assertEquals("MB", state.selectedAppId)
@@ -172,6 +174,21 @@ class PaymentViewModelTest {
     }
 
     @Test
+    fun aPersonalNoteDoesNotChangeTheTransferContentOfTheCode() = runBlocking {
+        val (model, _) = model(payment(note = "DH4821"))
+        model.ready()
+        model.onIntent(PaymentIntent.OpenDetails)
+        model.onIntent(PaymentIntent.ChangeNote("An toi voi ban"))
+        model.onIntent(PaymentIntent.ApplyDetails)
+        assertEquals("DH4821", model.state.value.transferContent)
+        assertEquals("An toi voi ban", model.state.value.note)
+
+        model.onIntent(PaymentIntent.Transfer)
+        model.next()
+        assertEquals("An toi voi ban", waiting().single().title)
+    }
+
+    @Test
     fun theTitleFallsBackToTheDeclaredNameWhenThereIsNoNote() = runBlocking {
         val (model, _) = model(payment(note = null))
         model.ready()
@@ -211,7 +228,7 @@ class PaymentViewModelTest {
         model.onIntent(PaymentIntent.OpenDetails)
         model.onIntent(PaymentIntent.ChangeNote("khác"))
         model.onIntent(PaymentIntent.DismissDetails)
-        assertEquals("Tien an trua", model.state.value.note)
+        assertEquals("", model.state.value.note)
         assertNull(model.state.value.details)
     }
 
@@ -255,6 +272,45 @@ class PaymentViewModelTest {
         assertEquals(EntryError.AmountRequired, model.state.value.error)
         assertEquals(PaymentSheet.None, model.state.value.sheet)
         assertTrue(waiting().isEmpty())
+    }
+
+    @Test
+    fun theOtherAppOptionIsRefusedWithoutAnAmountLikeEveryOtherWayToPay() = runBlocking {
+        val (model, _) = model(payment(amount = null))
+        model.ready()
+        model.onIntent(PaymentIntent.OpenApps)
+        model.onIntent(PaymentIntent.ChooseOtherApp)
+        assertEquals(EntryError.AmountRequired, model.state.value.error)
+        assertEquals(PaymentSheet.None, model.state.value.sheet)
+        assertTrue(model.noEffect())
+        assertTrue(waiting().isEmpty())
+    }
+
+    @Test
+    fun anAmountPastTheLimitBlocksEveryWayForwardUntilItIsFixed() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        // 80.000 nhập thêm 8 chữ số sẽ vượt 999.999.999.999: giữ số cũ và báo lỗi.
+        model.onIntent(PaymentIntent.EnterDigits("9".repeat(8)))
+        assertEquals(80_000L, model.state.value.amountVnd)
+        assertEquals(EntryError.AmountLimit, model.state.value.error)
+        assertFalse(model.state.value.canTransfer)
+
+        model.onIntent(PaymentIntent.Transfer)
+        model.onIntent(PaymentIntent.OpenApps)
+        model.onIntent(PaymentIntent.ChooseApp("BIDV"))
+        model.onIntent(PaymentIntent.ChooseOtherApp)
+        model.onIntent(PaymentIntent.Later)
+        assertTrue(model.noEffect())
+        assertTrue(waiting().isEmpty())
+
+        // Sửa về số hợp lệ thì đi tiếp được, và lưu đúng số vừa sửa.
+        model.onIntent(PaymentIntent.Backspace)
+        assertNull(model.state.value.error)
+        assertTrue(model.state.value.canTransfer)
+        model.onIntent(PaymentIntent.Transfer)
+        model.next()
+        assertEquals(8_000L, waiting().single().amountVnd)
     }
 
     @Test

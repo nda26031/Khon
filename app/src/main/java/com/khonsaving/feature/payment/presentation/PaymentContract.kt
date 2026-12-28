@@ -28,7 +28,10 @@ internal data class PaymentState(
     val loading: Boolean = true,
     val recipient: PaymentRecipient? = null,
     val amountVnd: Long = 0,
+    /** Ghi chú cá nhân trong Khôn; không gửi sang ngân hàng. */
     val note: String = "",
+    /** Nội dung chuyển khoản đọc từ mã (ví dụ mã đơn hàng); chỉ đọc, phải giữ nguyên khi bàn giao cho ngân hàng. */
+    val transferContent: String = "",
     val date: String = "",
     val minuteOfDay: Int = 0,
     val categories: List<EntryCategory> = emptyList(),
@@ -43,7 +46,9 @@ internal data class PaymentState(
     val error: EntryError? = null,
     val failure: AppError? = null,
 ) {
-    val canTransfer: Boolean get() = !loading && !saving && amountVnd > 0
+    /** Số tiền đang báo lỗi thì số hiển thị chỉ là giá trị cũ, nên không được đi tiếp. */
+    val amountInvalid: Boolean get() = error == EntryError.AmountLimit
+    val canTransfer: Boolean get() = !loading && !saving && amountVnd > 0 && !amountInvalid
     val selectedApp: PaymentApp? get() = apps.find { it.id == selectedAppId }
 }
 
