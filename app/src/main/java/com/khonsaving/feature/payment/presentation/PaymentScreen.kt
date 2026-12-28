@@ -19,6 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -168,6 +172,7 @@ internal fun PaymentScreen(state: PaymentState, onIntent: (PaymentIntent) -> Uni
         add = { onIntent(PaymentIntent.AddCategory(it)) },
     )
     AppsSheet(state, onIntent)
+    HandoffSheet(state, onIntent)
     state.details?.let { details ->
         EntryDetailsDialog(
             details = details,
@@ -234,7 +239,14 @@ private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
                         state.apps.forEach { app ->
                             KhonListRow(
                                 title = app.label,
-                                subtitle = stringResource(handoffLabel(app.handoff)),
+                                // Chỉ nói "chưa cài" khi đã đọc được danh sách app trên máy và app đó biết tên gói.
+                                subtitle = stringResource(
+                                    if (app.candidatePackages.isNotEmpty() && state.installedIds?.contains(app.id) == false) {
+                                        R.string.payment_app_not_installed
+                                    } else {
+                                        handoffLabel(app.handoff)
+                                    },
+                                ),
                                 value = if (app.id == state.selectedAppId) stringResource(R.string.payment_app_selected) else null,
                                 onClick = { onIntent(PaymentIntent.ChooseApp(app.id)) },
                                 showChevron = false,
@@ -262,12 +274,105 @@ private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
     }
 }
 
-/** Chỉ nói "điền sẵn" khi đã kiểm chứng trên app thật; còn lại ghi đúng là chưa kiểm chứng. */
+/** Nhãn theo ba mức của URD; "điền sẵn" chỉ xuất hiện với app đã được kiểm chứng. */
 private fun handoffLabel(support: HandoffSupport): Int = when (support) {
-    HandoffSupport.Unverified -> R.string.payment_app_unverified
     HandoffSupport.Autofill -> R.string.payment_app_autofill
     HandoffSupport.OpenAndCopy -> R.string.payment_app_open_and_copy
     HandoffSupport.CopyOnly -> R.string.payment_app_copy_only
+}
+
+/** Bảng "Sao chép để dán": chép từng mục rồi mở app ngân hàng. Khoản chờ đã được lưu trước khi bảng này hiện. */
+@Composable
+private fun HandoffSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
+    val colors = LocalKhonColors.current
+    // Giữ nội dung lần cuối để bảng không trống đi trong lúc trượt xuống.
+    var last by remember { mutableStateOf<HandoffState?>(null) }
+    state.handoff?.let { last = it }
+    val handoff = last ?: return
+    val appName = handoff.app?.label.orEmpty()
+    KhonBottomSheet(
+        visible = state.sheet == PaymentSheet.Handoff,
+        onDismissRequest = { onIntent(PaymentIntent.DismissSheet) },
+        title = stringResource(R.string.payment_handoff_title),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large).padding(bottom = KhonSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(KhonSpacing.Medium),
+        ) {
+            KhonText(
+                when {
+                    handoff.opened -> stringResource(R.string.payment_handoff_opened, appName)
+                    handoff.app == null -> stringResource(R.string.payment_handoff_hint_other)
+                    else -> stringResource(R.string.payment_handoff_hint)
+                },
+                style = KhonType.BodyM,
+                tone = KhonTextTone.Secondary,
+            )
+            when (handoff.problem) {
+                HandoffProblem.NotInstalled ->
+                    KhonBanner(stringResource(R.string.payment_handoff_not_installed, appName), KhonBannerTone.Warning, Modifier.fillMaxWidth())
+                HandoffProblem.OpenFailed ->
+                    KhonBanner(stringResource(R.string.payment_handoff_open_failed, appName), KhonBannerTone.Warning, Modifier.fillMaxWidth())
+                HandoffProblem.CopyFailed ->
+                    KhonBanner(stringResource(R.string.payment_handoff_copy_failed), KhonBannerTone.Warning, Modifier.fillMaxWidth())
+                null -> Unit
+            }
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        handoff.items.forEachIndexed { index, item ->
+                            KhonListRow(
+                                title = stringResource(handoffFieldLabel(item.field)),
+                                subtitle = item.display,
+                                value = stringResource(
+                                    if (item.field in handoff.copied) R.string.payment_handoff_copied else R.string.payment_handoff_copy,
+                                ),
+                                onClick = { onIntent(PaymentIntent.CopyItem(item.field)) },
+                                showChevron = false,
+                                icon = { KhonIcon(handoffFieldGlyph(item.field), null, tint = colors.primary, size = 20.dp, modifier = Modifier.logoBox()) },
+                            )
+                            if (index < handoff.items.lastIndex) HorizontalDivider(color = colors.border)
+                        }
+                    }
+                }
+            }
+            when {
+                handoff.app != null && !handoff.opened -> KhonButton(
+                    label = stringResource(R.string.payment_handoff_open, appName),
+                    onClick = { onIntent(PaymentIntent.OpenBankApp) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !handoff.opening,
+                )
+                else -> KhonButton(
+                    label = stringResource(if (handoff.opened) R.string.payment_handoff_finish else R.string.payment_handoff_finish_other),
+                    onClick = { onIntent(PaymentIntent.FinishHandoff) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            // App không mở được thì cho đổi app; khoản chờ vẫn nằm yên.
+            if (handoff.problem == HandoffProblem.NotInstalled || handoff.problem == HandoffProblem.OpenFailed) {
+                KhonButton(
+                    label = stringResource(R.string.payment_handoff_change_app),
+                    onClick = { onIntent(PaymentIntent.ChangeApp) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = KhonButtonStyle.Secondary,
+                )
+            }
+        }
+    }
+}
+
+private fun handoffFieldLabel(field: HandoffField): Int = when (field) {
+    HandoffField.Bank -> R.string.payment_handoff_field_bank
+    HandoffField.Account -> R.string.payment_handoff_field_account
+    HandoffField.Amount -> R.string.payment_handoff_field_amount
+    HandoffField.Content -> R.string.payment_handoff_field_content
+}
+
+private fun handoffFieldGlyph(field: HandoffField): KhonGlyph = when (field) {
+    HandoffField.Bank, HandoffField.Account -> KhonGlyph.Bank
+    HandoffField.Amount -> KhonGlyph.Wallet
+    HandoffField.Content -> KhonGlyph.Edit
 }
 
 @Composable

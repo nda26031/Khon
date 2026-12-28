@@ -4,7 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
 import com.khonsaving.core.result.fold
+import com.khonsaving.domain.bank.model.PaymentApp
+import com.khonsaving.domain.bank.repository.LaunchResult
+import com.khonsaving.domain.bank.repository.PaymentAppLauncher
 import com.khonsaving.domain.bank.repository.PaymentAppRepository
+import com.khonsaving.domain.bank.repository.PaymentClipboard
+import com.khonsaving.domain.bank.repository.PaymentHandoff
+import com.khonsaving.domain.bank.repository.PaymentHandoffTracker
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.NewPending
 import com.khonsaving.domain.ledger.model.PendingSource
@@ -35,6 +41,9 @@ internal class PaymentViewModel @Inject constructor(
     private val ledger: ManualEntryRepository,
     private val pending: PendingRepository,
     private val paymentApps: PaymentAppRepository,
+    private val launcher: PaymentAppLauncher,
+    private val clipboard: PaymentClipboard,
+    private val handoffTracker: PaymentHandoffTracker,
 ) : MviViewModel<PaymentState, PaymentIntent, PaymentEffect>(PaymentState()) {
     private val id = requireNotNull(savedState.get<String>("id"))
     private var payment: VietQrPayment? = null
@@ -49,7 +58,12 @@ internal class PaymentViewModel @Inject constructor(
             is PaymentIntent.EnterDigits -> enterDigits(intent.digits)
             PaymentIntent.Backspace -> if (!state.value.saving) setState { copy(amountVnd = amountVnd / 10, error = amountErrorCleared()) }
             PaymentIntent.OpenCategories -> if (!state.value.saving) setState { copy(sheet = PaymentSheet.Categories) }
-            PaymentIntent.DismissSheet -> if (!state.value.saving) setState { copy(sheet = PaymentSheet.None, error = categoryErrorCleared()) }
+            PaymentIntent.DismissSheet -> when {
+                state.value.saving -> Unit
+                // Khoản đã lưu rồi: đóng bảng bàn giao nghĩa là xong, giữ khoản ở Khoản chờ.
+                state.value.sheet == PaymentSheet.Handoff -> finishHandoff()
+                else -> setState { copy(sheet = PaymentSheet.None, error = categoryErrorCleared()) }
+            }
             is PaymentIntent.ChooseCategory -> setState { copy(categoryId = intent.id, sheet = PaymentSheet.None, error = categoryErrorCleared()) }
             is PaymentIntent.AddCategory -> addCategory(intent.name)
             PaymentIntent.OpenDetails -> if (!state.value.saving) {
@@ -66,10 +80,18 @@ internal class PaymentViewModel @Inject constructor(
                 if (edited == null) this else copy(date = edited.date, minuteOfDay = edited.minuteOfDay, note = edited.note, details = null)
             }
             PaymentIntent.Transfer -> transfer()
-            PaymentIntent.OpenApps -> if (!state.value.saving && !state.value.loading) setState { copy(sheet = PaymentSheet.Apps) }
+            PaymentIntent.OpenApps -> if (!state.value.saving && !state.value.loading) {
+                setState { copy(sheet = PaymentSheet.Apps) }
+                // Người dùng có thể vừa cài app xong nên đọc lại mỗi lần mở bảng.
+                refreshInstalled(state.value.apps)
+            }
             is PaymentIntent.ChooseApp -> chooseApp(intent.appId)
             PaymentIntent.ChooseOtherApp -> save(PaymentNext.CopyAndOpen)
             PaymentIntent.Later -> save(PaymentNext.Later)
+            is PaymentIntent.CopyItem -> copyItem(intent.field)
+            PaymentIntent.OpenBankApp -> openBankApp()
+            PaymentIntent.ChangeApp -> changeApp()
+            PaymentIntent.FinishHandoff -> finishHandoff()
         }
     }
 
@@ -122,6 +144,7 @@ internal class PaymentViewModel @Inject constructor(
                 result.fold(
                     onSuccess = { settings ->
                         val enabled = settings.apps.filter { settings.selection.isEnabled(it.id) }
+                        refreshInstalled(enabled)
                         setState {
                             // Giữ lựa chọn riêng của lần này nếu app đó vẫn còn bật; không thì quay về mặc định.
                             val keep = selectedAppId?.takeIf { chosen -> enabled.any { it.id == chosen } }
@@ -140,6 +163,7 @@ internal class PaymentViewModel @Inject constructor(
         if (current.saving) return
         when {
             current.details != null -> setState { copy(details = null) }
+            current.sheet == PaymentSheet.Handoff -> finishHandoff()
             current.sheet != PaymentSheet.None -> setState { copy(sheet = PaymentSheet.None, error = categoryErrorCleared()) }
             else -> {
                 // Thoát mà chưa lưu: bỏ phiên, số tài khoản không còn ở đâu cả.
@@ -217,17 +241,117 @@ internal class PaymentViewModel @Inject constructor(
             )
             pending.save(item).fold(
                 onSuccess = { result ->
-                    // Khoản đã nằm trong danh sách chờ hoặc đã xử lý thì phiên không còn cần số tài khoản.
                     when (result) {
-                        is PendingSaveResult.Created -> emit(PaymentEffect.Saved(next, alreadyWaiting = false))
-                        is PendingSaveResult.AlreadyPending -> emit(PaymentEffect.Saved(next, alreadyWaiting = true))
-                        PendingSaveResult.AlreadyHandled -> emit(PaymentEffect.AlreadyHandled)
+                        is PendingSaveResult.Created -> done(next, current, result.item.amountVnd, alreadyWaiting = false)
+                        // Khoản đã có từ trước: bàn giao đúng số tiền đang được lưu, không phải số vừa sửa.
+                        is PendingSaveResult.AlreadyPending ->
+                            done(next, current, result.item.amountVnd, alreadyWaiting = true)
+                        PendingSaveResult.AlreadyHandled -> {
+                            emit(PaymentEffect.AlreadyHandled)
+                            session.close(id)
+                            setState { copy(saving = false) }
+                        }
                     }
-                    session.close(id)
-                    setState { copy(saving = false) }
                 },
                 onFailure = { error -> setState { copy(saving = false, error = EntryError.Storage, failure = error) } },
             )
         }
+    }
+
+    /** Khoản chờ đã nằm trong danh sách; "Để sau" xong việc, còn lại chuyển sang bước bàn giao cho app ngân hàng. */
+    private fun done(next: PaymentNext, current: PaymentState, savedAmount: Long?, alreadyWaiting: Boolean) {
+        if (next == PaymentNext.Later) {
+            emit(PaymentEffect.Saved(alreadyWaiting))
+            session.close(id)
+            setState { copy(saving = false) }
+            return
+        }
+        val recipient = current.recipient ?: return
+        val app = (next as? PaymentNext.OpenApp)?.let { open -> current.apps.find { it.id == open.appId } }
+        // Phiên vẫn mở: số tài khoản còn cần để chép, và chỉ bị xoá khi người dùng xong bàn giao.
+        setState {
+            copy(
+                saving = false,
+                sheet = PaymentSheet.Handoff,
+                handoff = HandoffState(
+                    app = app,
+                    items = handoffItems(recipient, savedAmount ?: current.amountVnd, current.transferContent),
+                    alreadyWaiting = alreadyWaiting,
+                ),
+            )
+        }
+    }
+
+    private fun refreshInstalled(apps: List<PaymentApp>) {
+        viewModelScope.launch {
+            launcher.installedAppIds(apps).fold(
+                onSuccess = { ids -> setState { copy(installedIds = ids) } },
+                // Không đọc được thì coi như chưa biết; không báo "chưa cài" sai cho người dùng.
+                onFailure = { setState { copy(installedIds = null) } },
+            )
+        }
+    }
+
+    private fun copyItem(field: HandoffField) {
+        val handoff = state.value.handoff ?: return
+        val item = handoff.items.find { it.field == field } ?: return
+        viewModelScope.launch {
+            clipboard.copy(item.field.name, item.copyText).fold(
+                onSuccess = {
+                    setState {
+                        val now = this.handoff
+                        copy(handoff = now?.copy(copied = now.copied + field, problem = now.problem.takeUnless { it == HandoffProblem.CopyFailed }))
+                    }
+                },
+                onFailure = { setState { copy(handoff = this.handoff?.copy(problem = HandoffProblem.CopyFailed)) } },
+            )
+        }
+    }
+
+    private fun openBankApp() {
+        val handoff = state.value.handoff ?: return
+        val app = handoff.app ?: return
+        if (handoff.opening) return
+        setState { copy(handoff = this.handoff?.copy(opening = true, problem = null)) }
+        viewModelScope.launch {
+            launcher.open(app).fold(
+                onSuccess = { result ->
+                    when (result) {
+                        is LaunchResult.Opened -> {
+                            // Chỉ báo cho F10 biết người dùng đã rời Khôn; chưa phải bằng chứng tiền đã chuyển.
+                            handoffTracker.begin(PaymentHandoff(id, app.id, System.currentTimeMillis()))
+                            setState { copy(handoff = this.handoff?.copy(opening = false, opened = true)) }
+                        }
+                        LaunchResult.NotInstalled -> {
+                            setState {
+                                copy(
+                                    installedIds = installedIds?.minus(app.id),
+                                    handoff = this.handoff?.copy(opening = false, problem = HandoffProblem.NotInstalled),
+                                )
+                            }
+                        }
+                        LaunchResult.Failed ->
+                            setState { copy(handoff = this.handoff?.copy(opening = false, problem = HandoffProblem.OpenFailed)) }
+                    }
+                },
+                onFailure = {
+                    setState { copy(handoff = this.handoff?.copy(opening = false, problem = HandoffProblem.OpenFailed)) }
+                },
+            )
+        }
+    }
+
+    /** Đổi app sau khi đã lưu: quay lại bảng chọn app, khoản chờ không bị tạo thêm vì cùng một ID. */
+    private fun changeApp() {
+        if (state.value.handoff == null) return
+        setState { copy(handoff = null, sheet = PaymentSheet.Apps) }
+        refreshInstalled(state.value.apps)
+    }
+
+    private fun finishHandoff() {
+        val handoff = state.value.handoff ?: return
+        session.close(id)
+        emit(PaymentEffect.Saved(handoff.alreadyWaiting))
+        setState { copy(handoff = null, sheet = PaymentSheet.None) }
     }
 }

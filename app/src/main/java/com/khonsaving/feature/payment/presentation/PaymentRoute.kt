@@ -46,11 +46,7 @@ internal fun PaymentRoute(
                     is PaymentEffect.ShowTimePicker ->
                         showKhonTimePicker(context, effect.minuteOfDay) { viewModel.onIntent(PaymentIntent.ChangeTime(it)) }
                     is PaymentEffect.Saved -> {
-                        val message = when {
-                            effect.next != PaymentNext.Later -> R.string.payment_toast_saved_handoff
-                            effect.alreadyWaiting -> R.string.scan_toast_already_pending
-                            else -> R.string.payment_toast_saved
-                        }
+                        val message = if (effect.alreadyWaiting) R.string.scan_toast_already_pending else R.string.payment_toast_saved
                         currentShow(resources.getString(message), KhonToastTone.Info)
                         currentOpenPending()
                     }

@@ -13,6 +13,7 @@ import com.khonsaving.core.ui.theme.KhonTheme
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.data.ledger.repository.PendingRepositoryImpl
+import com.khonsaving.data.bank.InMemoryPaymentHandoffTracker
 import com.khonsaving.data.qr.InMemoryQrPaymentSession
 import com.khonsaving.domain.bank.model.PaymentAppSettings
 import com.khonsaving.domain.bank.model.PaymentSelection
@@ -45,6 +46,9 @@ class PaymentRouteTest {
     private lateinit var database: LedgerDatabase
     private lateinit var pending: PendingRepositoryImpl
     private val session = InMemoryQrPaymentSession()
+    private val launcher = FakeLauncher()
+    private val clipboard = FakeClipboard()
+    private val tracker = InMemoryPaymentHandoffTracker()
     private val closes = mutableListOf<Unit>()
     private val pendingOpens = mutableListOf<Unit>()
     private val messages = mutableListOf<String>()
@@ -69,7 +73,7 @@ class PaymentRouteTest {
         val payment = (VietQrParser.parse(VietQrTestCodes.payload(amount = "80000")) as QrParseResult.Valid).payment
         val sessionId = id ?: session.open(payment)
         val model = PaymentViewModel(
-            SavedStateHandle(mapOf("id" to sessionId)), session, ManualEntryRepositoryImpl(database), pending, apps,
+            SavedStateHandle(mapOf("id" to sessionId)), session, ManualEntryRepositoryImpl(database), pending, apps, launcher, clipboard, tracker,
         )
         compose.setContent {
             KhonTheme {
@@ -85,12 +89,34 @@ class PaymentRouteTest {
     }
 
     @Test
-    fun transferSavesThenSaysAppOpeningComesLaterAndOpensThePendingList() {
+    fun transferSavesThenOffersTheHandoffAndOnlyLeavesWhenTheUserIsDone() {
         show(null)
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Chuyển khoản") > 0 }
         compose.onNodeWithText("Chuyển khoản").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Sao chép để dán") > 0 }
+        // Bảng bàn giao hiện ra, chưa rời màn và khoản chờ đã nằm trong sổ chờ.
+        assertTrue(pendingOpens.isEmpty())
+        assertEquals(1, runBlocking { (pending.pending.first() as AppResult.Success).value.size })
+
+        compose.onNodeWithText("Mở MB Bank").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Xem khoản chờ") > 0 }
+        assertEquals(listOf("MB"), launcher.opened)
+        compose.onNodeWithText("Xem khoản chờ").performClick()
         compose.waitUntil(5_000) { pendingOpens.isNotEmpty() }
-        assertEquals(listOf("Đã lưu vào khoản chờ. Mở app ngân hàng sẽ có ở bước sau."), messages)
+        assertEquals(listOf("Đã lưu vào khoản chờ."), messages)
+    }
+
+    @Test
+    fun anAppThatIsNotInstalledShowsTheProblemAndKeepsTheUserInTheHandoff() {
+        launcher.openResult = AppResult.Success(com.khonsaving.domain.bank.repository.LaunchResult.NotInstalled)
+        show(null)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Chuyển khoản") > 0 }
+        compose.onNodeWithText("Chuyển khoản").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Mở MB Bank") > 0 }
+        compose.onNodeWithText("Mở MB Bank").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Chọn app khác") > 0 }
+        compose.onNodeWithText("MB Bank chưa được cài trên máy này", substring = true).assertExists()
+        assertTrue(pendingOpens.isEmpty())
         assertEquals(1, runBlocking { (pending.pending.first() as AppResult.Success).value.size })
     }
 

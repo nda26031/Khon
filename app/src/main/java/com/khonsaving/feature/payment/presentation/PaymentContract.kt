@@ -21,7 +21,44 @@ internal data class PaymentRecipient(
 )
 
 /** Bảng đang mở trên màn; tối đa một bảng tại một thời điểm. */
-internal enum class PaymentSheet { None, Categories, Apps }
+internal enum class PaymentSheet { None, Categories, Apps, Handoff }
+
+/** Mục thông tin có thể sao chép để dán vào app ngân hàng. */
+internal enum class HandoffField { Bank, Account, Amount, Content }
+
+/**
+ * Một dòng của bảng "Sao chép để dán". [display] là chữ hiển thị (số tài khoản chia nhóm), còn [copyText] là
+ * đúng chuỗi cần dán vào app ngân hàng (số tài khoản và số tiền chỉ gồm chữ số).
+ */
+internal data class HandoffItem(val field: HandoffField, val display: String, val copyText: String)
+
+internal enum class HandoffProblem {
+    /** Máy không có app đã chọn. */
+    NotInstalled,
+
+    /** Có app nhưng hệ thống không mở được. */
+    OpenFailed,
+
+    /** Không sao chép được vào clipboard. */
+    CopyFailed,
+}
+
+/**
+ * Trạng thái bàn giao sau khi khoản chờ đã được lưu. Mọi lỗi ở đây chỉ nói chuyện của app ngân hàng; khoản chờ
+ * đã nằm trong danh sách nên không bao giờ mất.
+ */
+internal data class HandoffState(
+    /** App đã chọn; `null` khi chọn "App khác" và người dùng tự mở app. */
+    val app: PaymentApp?,
+    val items: List<HandoffItem>,
+    val copied: Set<HandoffField> = emptySet(),
+    val opening: Boolean = false,
+    /** Đã yêu cầu mở app. Chưa phải bằng chứng đã chuyển tiền. */
+    val opened: Boolean = false,
+    val problem: HandoffProblem? = null,
+    /** ID này đã có khoản chờ từ trước nên số liệu ở danh sách chờ là bản đã lưu lần đầu. */
+    val alreadyWaiting: Boolean = false,
+)
 
 internal data class PaymentState(
     /** Đang đọc phiên thanh toán và danh mục. */
@@ -41,6 +78,9 @@ internal data class PaymentState(
     /** App đang chọn để trả; mặc định lấy từ cài đặt nhưng người dùng đổi riêng cho lần này. */
     val selectedAppId: String? = null,
     val sheet: PaymentSheet = PaymentSheet.None,
+    /** Mã các app đã có trên máy; `null` khi chưa biết (chưa đọc xong hoặc đọc lỗi), khi đó không báo "chưa cài". */
+    val installedIds: Set<String>? = null,
+    val handoff: HandoffState? = null,
     val details: EntryDetails? = null,
     val saving: Boolean = false,
     val error: EntryError? = null,
@@ -89,6 +129,18 @@ internal sealed interface PaymentIntent {
     data class ChooseApp(val appId: String) : PaymentIntent
     data object ChooseOtherApp : PaymentIntent
     data object Later : PaymentIntent
+
+    /** Bảng "Sao chép để dán": chép một mục. */
+    data class CopyItem(val field: HandoffField) : PaymentIntent
+
+    /** Mở app ngân hàng đã chọn. */
+    data object OpenBankApp : PaymentIntent
+
+    /** Quay lại bảng chọn app để đổi app; khoản chờ đã lưu vẫn giữ. */
+    data object ChangeApp : PaymentIntent
+
+    /** Xong bàn giao: giữ khoản ở Khoản chờ và rời màn. */
+    data object FinishHandoff : PaymentIntent
 }
 
 internal sealed interface PaymentEffect {
@@ -97,10 +149,10 @@ internal sealed interface PaymentEffect {
     data class ShowTimePicker(val minuteOfDay: Int) : PaymentEffect
 
     /**
-     * Khoản chờ đã nằm trong danh sách. [alreadyWaiting] là `true` khi ID này đã có khoản đang chờ từ trước
-     * (bấm lặp), nên số liệu hiện ở danh sách chờ là bản đã lưu lần đầu.
+     * Xong việc ở màn này và khoản chờ đã nằm trong danh sách. [alreadyWaiting] là `true` khi ID này đã có khoản
+     * đang chờ từ trước (bấm lặp), nên số liệu hiện ở danh sách chờ là bản đã lưu lần đầu.
      */
-    data class Saved(val next: PaymentNext, val alreadyWaiting: Boolean) : PaymentEffect
+    data class Saved(val alreadyWaiting: Boolean) : PaymentEffect
 
     /** Mã này đã được ghi vào sổ hoặc đã huỷ trước đó: không tạo lại khoản chờ. */
     data object AlreadyHandled : PaymentEffect

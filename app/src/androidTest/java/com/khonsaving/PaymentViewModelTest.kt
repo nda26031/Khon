@@ -9,7 +9,12 @@ import com.khonsaving.core.result.AppResult
 import com.khonsaving.data.ledger.datasource.local.LedgerDatabase
 import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.data.ledger.repository.PendingRepositoryImpl
+import com.khonsaving.data.bank.InMemoryPaymentHandoffTracker
 import com.khonsaving.data.qr.InMemoryQrPaymentSession
+import com.khonsaving.domain.bank.repository.LaunchResult
+import com.khonsaving.feature.payment.presentation.HandoffField
+import com.khonsaving.feature.payment.presentation.HandoffProblem
+import com.khonsaving.feature.payment.presentation.HandoffState
 import com.khonsaving.domain.bank.model.PaymentAppSettings
 import com.khonsaving.domain.bank.model.PaymentSelection
 import com.khonsaving.domain.bank.repository.PaymentAppRepository
@@ -71,6 +76,9 @@ class PaymentViewModelTest {
         selection = PaymentSelection(enabled = setOf("MB", "BIDV"), defaultId = "MB"),
     )
     private var apps = FakeApps(bankSettings)
+    private val launcher = FakeLauncher()
+    private val clipboard = FakeClipboard()
+    private val tracker = InMemoryPaymentHandoffTracker()
 
     @Before
     fun open() {
@@ -92,12 +100,16 @@ class PaymentViewModelTest {
 
     private fun model(payment: VietQrPayment? = payment(), repo: PendingRepository = pending): Pair<PaymentViewModel, String> {
         val id = if (payment != null) session.open(payment) else "no-such-session"
-        return PaymentViewModel(SavedStateHandle(mapOf("id" to id)), session, entries, repo, apps) to id
+        return PaymentViewModel(SavedStateHandle(mapOf("id" to id)), session, entries, repo, apps, launcher, clipboard, tracker) to id
     }
 
     private suspend fun PaymentViewModel.ready(withApps: Boolean = true): PaymentState = withTimeout(5_000) {
         state.first { !it.loading && it.categories.isNotEmpty() && (!withApps || it.apps.isNotEmpty()) }
     }
+
+    /** Chờ tới khi khoản chờ đã lưu và bảng "Sao chép để dán" hiện ra. */
+    private suspend fun PaymentViewModel.handedOff(): HandoffState =
+        withTimeout(5_000) { state.first { it.handoff != null } }.handoff!!
 
     private suspend fun PaymentViewModel.next(): PaymentEffect = withTimeout(5_000) { effect.first() }
     private suspend fun PaymentViewModel.noEffect() = withTimeoutOrNull(400) { effect.first() } == null
@@ -154,11 +166,13 @@ class PaymentViewModelTest {
     }
 
     @Test
-    fun transferSavesOnePendingItemWithoutTheAccountNumberThenHandsOver() = runBlocking {
+    fun transferSavesOnePendingItemWithoutTheAccountNumberThenOffersTheHandoff() = runBlocking {
         val (model, id) = model()
         model.ready()
         model.onIntent(PaymentIntent.Transfer)
-        assertEquals(PaymentEffect.Saved(PaymentNext.OpenApp("MB"), alreadyWaiting = false), model.next())
+        val handoff = model.handedOff()
+        assertEquals("MB", handoff.app?.id)
+        assertEquals(PaymentSheet.Handoff, model.state.value.sheet)
 
         val item = waiting().single()
         assertEquals(id, item.id)
@@ -166,26 +180,181 @@ class PaymentViewModelTest {
         assertEquals(EntryKind.EXPENSE, item.kind)
         assertEquals(80_000L, item.amountVnd)
         assertEquals("expense-other", item.categoryId)
-        // Tiêu đề lấy từ ghi chú; số tài khoản không nằm ở đâu trong khoản chờ.
+        // Tiêu đề lấy từ nội dung chuyển khoản; số tài khoản không nằm ở đâu trong khoản chờ.
         assertEquals("Tien an trua", item.title)
         assertFalse(item.toString().contains("0123456789"))
-        // Phiên đã đóng: số tài khoản không còn trong bộ nhớ.
-        assertNull(session.get(id))
+        // Phiên còn mở để chép số tài khoản, và chỉ đóng khi người dùng xong bàn giao.
+        assertNotNull(session.get(id))
     }
 
     @Test
-    fun aPersonalNoteDoesNotChangeTheTransferContentOfTheCode() = runBlocking {
-        val (model, _) = model(payment(note = "DH4821"))
+    fun finishingTheHandoffClosesTheSessionAndReportsTheSavedItem() = runBlocking {
+        val (model, id) = model()
         model.ready()
-        model.onIntent(PaymentIntent.OpenDetails)
-        model.onIntent(PaymentIntent.ChangeNote("An toi voi ban"))
-        model.onIntent(PaymentIntent.ApplyDetails)
-        assertEquals("DH4821", model.state.value.transferContent)
-        assertEquals("An toi voi ban", model.state.value.note)
-
         model.onIntent(PaymentIntent.Transfer)
-        model.next()
-        assertEquals("An toi voi ban", waiting().single().title)
+        model.handedOff()
+        model.onIntent(PaymentIntent.FinishHandoff)
+        assertEquals(PaymentEffect.Saved(alreadyWaiting = false), model.next())
+        assertNull(session.get(id))
+        assertNull(model.state.value.handoff)
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun leavingTheHandoffWithBackKeepsThePendingItemLikeFinishing() = runBlocking {
+        val (model, id) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.Close)
+        assertEquals(PaymentEffect.Saved(alreadyWaiting = false), model.next())
+        assertNull(session.get(id))
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun theHandoffItemsCarryTheRawStringsToPasteAndNothingElse() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        val items = model.handedOff().items.associateBy { it.field }
+        assertEquals("0123 4567 89", items.getValue(HandoffField.Account).display)
+        assertEquals("0123456789", items.getValue(HandoffField.Account).copyText)
+        assertEquals("80000", items.getValue(HandoffField.Amount).copyText)
+        assertEquals("Tien an trua", items.getValue(HandoffField.Content).copyText)
+        assertNotNull(items.getValue(HandoffField.Bank).copyText)
+    }
+
+    @Test
+    fun withoutTransferContentTheHandoffHasNoContentRow() = runBlocking {
+        val (model, _) = model(payment(note = null))
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        assertNull(model.handedOff().items.find { it.field == HandoffField.Content })
+    }
+
+    @Test
+    fun copyingAnItemPutsTheRawTextOnTheClipboardAndMarksItCopied() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.CopyItem(HandoffField.Account))
+        model.onIntent(PaymentIntent.CopyItem(HandoffField.Amount))
+        val handoff = withTimeout(5_000) { model.state.first { it.handoff?.copied?.size == 2 } }.handoff!!
+        assertEquals(setOf(HandoffField.Account, HandoffField.Amount), handoff.copied)
+        assertEquals(listOf("0123456789", "80000"), clipboard.copied.map { it.second })
+    }
+
+    @Test
+    fun aFailedCopyIsReportedAndTheNextSuccessfulCopyClearsIt() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        clipboard.failing = true
+        model.onIntent(PaymentIntent.CopyItem(HandoffField.Account))
+        assertEquals(HandoffProblem.CopyFailed, withTimeout(5_000) { model.state.first { it.handoff?.problem != null } }.handoff!!.problem)
+        assertTrue(model.state.value.handoff!!.copied.isEmpty())
+
+        clipboard.failing = false
+        model.onIntent(PaymentIntent.CopyItem(HandoffField.Account))
+        assertNull(withTimeout(5_000) { model.state.first { it.handoff?.copied?.isNotEmpty() == true } }.handoff!!.problem)
+    }
+
+    @Test
+    fun openingTheAppHandsOverToF10WithoutAnyPaymentData() = runBlocking {
+        val (model, id) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.OpenBankApp)
+        val handoff = withTimeout(5_000) { model.state.first { it.handoff?.opened == true } }.handoff!!
+        assertFalse(handoff.opening)
+        assertEquals(listOf("MB"), launcher.opened)
+
+        val tracked = tracker.current.value!!
+        assertEquals(id, tracked.pendingId)
+        assertEquals("MB", tracked.appId)
+        assertFalse(tracked.toString().contains("0123456789"))
+        assertFalse(tracked.toString().contains("80000"))
+        // Mở app thành công chưa phải là đã chuyển tiền: khoản vẫn là khoản chờ, chưa vào sổ.
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun anAppThatIsNotInstalledKeepsThePendingItemAndOffersAnotherApp() = runBlocking {
+        launcher.openResult = AppResult.Success(LaunchResult.NotInstalled)
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.OpenBankApp)
+        val handoff = withTimeout(5_000) { model.state.first { it.handoff?.problem != null } }.handoff!!
+        assertEquals(HandoffProblem.NotInstalled, handoff.problem)
+        assertFalse(handoff.opened)
+        assertNull(tracker.current.value)
+        assertEquals(1, waiting().size)
+        assertFalse(model.state.value.installedIds.orEmpty().contains("MB"))
+
+        // Đổi sang app khác: không tạo thêm khoản chờ, vẫn bàn giao đúng số tiền đã lưu.
+        launcher.openResult = AppResult.Success(LaunchResult.Opened("pkg"))
+        model.onIntent(PaymentIntent.ChangeApp)
+        assertEquals(PaymentSheet.Apps, model.state.value.sheet)
+        assertNull(model.state.value.handoff)
+        model.onIntent(PaymentIntent.ChooseApp("BIDV"))
+        val again = model.handedOff()
+        assertEquals("BIDV", again.app?.id)
+        assertTrue(again.alreadyWaiting)
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun aLaunchThatFailsOrErrorsIsReportedAsOpenFailedAndNothingIsLost() = runBlocking {
+        launcher.openResult = AppResult.Success(LaunchResult.Failed)
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.OpenBankApp)
+        assertEquals(HandoffProblem.OpenFailed, withTimeout(5_000) { model.state.first { it.handoff?.problem != null } }.handoff!!.problem)
+
+        launcher.openResult = AppResult.Failure(AppError.Storage())
+        model.onIntent(PaymentIntent.OpenBankApp)
+        assertEquals(HandoffProblem.OpenFailed, withTimeout(5_000) { model.state.first { it.handoff?.opening == false && it.handoff?.problem != null } }.handoff!!.problem)
+        assertNull(tracker.current.value)
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun theOtherAppHandoffHasNoAppToOpen() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.OpenApps)
+        model.onIntent(PaymentIntent.ChooseOtherApp)
+        assertNull(model.handedOff().app)
+        model.onIntent(PaymentIntent.OpenBankApp)
+        assertTrue(launcher.opened.isEmpty())
+        assertNull(tracker.current.value)
+    }
+
+    @Test
+    fun installedAppsComeFromTheLauncherAndAreReadAgainWhenTheSheetOpens() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        assertEquals(setOf("MB", "BIDV"), withTimeout(5_000) { model.state.first { it.installedIds != null } }.installedIds)
+
+        launcher.installed = setOf("MB")
+        model.onIntent(PaymentIntent.OpenApps)
+        assertEquals(setOf("MB"), withTimeout(5_000) { model.state.first { it.installedIds == setOf("MB") } }.installedIds)
+    }
+
+    @Test
+    fun unreadableInstalledAppsMeanUnknownNotMissing() = runBlocking {
+        launcher.installedFails = true
+        val (model, _) = model()
+        model.ready()
+        assertNull(model.state.value.installedIds)
     }
 
     @Test
@@ -193,7 +362,7 @@ class PaymentViewModelTest {
         val (model, _) = model(payment(note = null))
         model.ready()
         model.onIntent(PaymentIntent.Transfer)
-        model.next()
+        model.handedOff()
         assertEquals("NGUYEN VAN A", waiting().single().title)
     }
 
@@ -212,7 +381,7 @@ class PaymentViewModelTest {
         assertEquals(PaymentSheet.None, model.state.value.sheet)
 
         model.onIntent(PaymentIntent.Transfer)
-        model.next()
+        model.handedOff()
         val item = waiting().single()
         // 80.000 bỏ một chữ số còn 8.000, thêm "5" thành 80.005.
         assertEquals(80_005L, item.amountVnd)
@@ -250,7 +419,7 @@ class PaymentViewModelTest {
         model.onIntent(PaymentIntent.OpenApps)
         assertEquals(PaymentSheet.Apps, model.state.value.sheet)
         model.onIntent(PaymentIntent.ChooseApp("BIDV"))
-        assertEquals(PaymentEffect.Saved(PaymentNext.OpenApp("BIDV"), alreadyWaiting = false), model.next())
+        assertEquals("BIDV", model.handedOff().app?.id)
         assertEquals(1, waiting().size)
     }
 
@@ -309,7 +478,7 @@ class PaymentViewModelTest {
         assertNull(model.state.value.error)
         assertTrue(model.state.value.canTransfer)
         model.onIntent(PaymentIntent.Transfer)
-        model.next()
+        model.handedOff()
         assertEquals(8_000L, waiting().single().amountVnd)
     }
 
@@ -319,7 +488,7 @@ class PaymentViewModelTest {
         model.ready()
         model.onIntent(PaymentIntent.OpenApps)
         model.onIntent(PaymentIntent.ChooseOtherApp)
-        assertEquals(PaymentEffect.Saved(PaymentNext.CopyAndOpen, alreadyWaiting = false), model.next())
+        assertNull(model.handedOff().app)
     }
 
     @Test
@@ -328,7 +497,7 @@ class PaymentViewModelTest {
         model.ready()
         model.onIntent(PaymentIntent.OpenApps)
         model.onIntent(PaymentIntent.Later)
-        assertEquals(PaymentEffect.Saved(PaymentNext.Later, alreadyWaiting = false), model.next())
+        assertEquals(PaymentEffect.Saved(alreadyWaiting = false), model.next())
         val item = waiting().single()
         assertNull(item.amountVnd)
     }
@@ -338,7 +507,7 @@ class PaymentViewModelTest {
         val (model, _) = model()
         model.ready()
         repeat(5) { model.onIntent(PaymentIntent.Transfer) }
-        model.next()
+        model.handedOff()
         assertTrue(model.noEffect())
         assertEquals(1, waiting().size)
     }
@@ -349,7 +518,10 @@ class PaymentViewModelTest {
         model.ready()
         pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 70_000, "2026-12-25", 600, "expense-food", "Bản đầu"))
         model.onIntent(PaymentIntent.Transfer)
-        assertEquals(PaymentEffect.Saved(PaymentNext.OpenApp("MB"), alreadyWaiting = true), model.next())
+        val handoff = model.handedOff()
+        assertTrue(handoff.alreadyWaiting)
+        // Bàn giao đúng số tiền đang được lưu (70.000), không phải số đang hiện trên màn (80.000).
+        assertEquals("70000", handoff.items.first { it.field == HandoffField.Amount }.copyText)
         val item = waiting().single()
         assertEquals(70_000L, item.amountVnd)
         assertEquals("Bản đầu", item.title)
@@ -447,10 +619,10 @@ class PaymentViewModelTest {
         scan.onIntent(ScanIntent.CodesSeen(listOf(VietQrTestCodes.payload(amount = "120000", note = "Ca phe", name = "TRAN B"))))
         val sessionId = (withTimeout(5_000) { scan.effect.first() } as ScanEffect.OpenPayment).sessionId
 
-        val model = PaymentViewModel(SavedStateHandle(mapOf("id" to sessionId)), session, entries, pending, apps)
+        val model = PaymentViewModel(SavedStateHandle(mapOf("id" to sessionId)), session, entries, pending, apps, launcher, clipboard, tracker)
         model.ready()
         model.onIntent(PaymentIntent.Transfer)
-        model.next()
+        model.handedOff()
 
         val item = waiting().single()
         assertEquals(sessionId, item.id)

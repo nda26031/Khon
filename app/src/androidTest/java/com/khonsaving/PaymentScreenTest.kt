@@ -1,5 +1,6 @@
 package com.khonsaving
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,11 +13,14 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.khonsaving.core.result.AppError
 import com.khonsaving.core.ui.theme.KhonTheme
-import com.khonsaving.domain.bank.model.HandoffSupport
 import com.khonsaving.domain.bank.model.PaymentAppCatalog
 import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.feature.entry.presentation.EntryError
+import com.khonsaving.feature.payment.presentation.HandoffField
+import com.khonsaving.feature.payment.presentation.HandoffItem
+import com.khonsaving.feature.payment.presentation.HandoffProblem
+import com.khonsaving.feature.payment.presentation.HandoffState
 import com.khonsaving.feature.payment.presentation.PaymentIntent
 import com.khonsaving.feature.payment.presentation.PaymentRecipient
 import com.khonsaving.feature.payment.presentation.PaymentScreen
@@ -145,8 +149,8 @@ class PaymentScreenTest {
         compose.onNodeWithText("Danh sách ví dụ, chưa kiểm chứng khả năng từng app.").assertIsDisplayed()
         compose.onNodeWithText("MB Bank").assertIsDisplayed()
         compose.onNodeWithText("Đang chọn").assertIsDisplayed()
-        // Chưa kiểm chứng app nào nên không app nào được hứa là "điền sẵn".
-        compose.onAllNodesWithText("Chưa kiểm chứng").onFirst().assertIsDisplayed()
+        // Chưa kiểm chứng app nào nên không app nào được hứa là "điền sẵn"; app biết tên gói là mức B.
+        compose.onAllNodesWithText("Mở app, bạn tự dán").onFirst().assertIsDisplayed()
         compose.onNodeWithText("Điền sẵn thông tin").assertDoesNotExist()
         compose.onNodeWithText("BIDV").assertIsDisplayed()
         compose.onNodeWithText("App khác").assertIsDisplayed()
@@ -155,14 +159,108 @@ class PaymentScreenTest {
     }
 
     @Test
-    fun aVerifiedAppShowsItsRealHandoffAndTheListScrollsSoLaterStaysReachable() {
-        val many = (1..14).map { mb.copy(id = "APP$it", label = "Ngân hàng $it", handoff = HandoffSupport.OpenAndCopy) }
-        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb.copy(handoff = HandoffSupport.Autofill)) + many, selectedAppId = "MB"))
+    fun aVerifiedAppShowsAutofillAndTheListScrollsSoLaterStaysReachable() {
+        val many = (1..14).map { mb.copy(id = "APP$it", label = "Ngân hàng $it") }
+        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb.copy(autofillVerified = true)) + many, selectedAppId = "MB"))
         compose.onNodeWithText("Điền sẵn thông tin").assertIsDisplayed()
-        compose.onAllNodesWithText("Mở app và tự dán").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("Mở app, bạn tự dán").onFirst().assertIsDisplayed()
         // Nhiều app thì nút "Để sau" vẫn hiện, không bị đẩy ra ngoài vùng chạm.
         compose.onNodeWithText("Để sau, giữ khoản chờ").assertIsDisplayed().performClick()
         assertEquals(listOf(PaymentIntent.Later), intents)
+    }
+
+    @Test
+    fun anAppWithoutAKnownPackageOnlyOffersCopying() {
+        val unknown = mb.copy(id = "STB", label = "Sacombank", packages = emptyList())
+        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(unknown), selectedAppId = null))
+        compose.onNodeWithText("Chỉ sao chép, bạn tự mở app").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAppMissingFromTheDeviceSaysSoOnlyOnceTheInstalledListIsKnown() {
+        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb, bidv), installedIds = setOf("MB")))
+        compose.onNodeWithText("Chưa cài trên máy này").assertIsDisplayed()
+    }
+
+    @Test
+    fun anUnknownInstalledListNeverClaimsAnAppIsMissing() {
+        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb, bidv), installedIds = null))
+        compose.onNodeWithText("Chưa cài trên máy này").assertDoesNotExist()
+    }
+
+    private val handoffItems = listOf(
+        HandoffItem(HandoffField.Bank, "VietinBank", "VietinBank"),
+        HandoffItem(HandoffField.Account, "1020 3344 556", "10203344556"),
+        HandoffItem(HandoffField.Amount, "95.000đ", "95000"),
+        HandoffItem(HandoffField.Content, "Thanh toan don 77", "Thanh toan don 77"),
+    )
+
+    private fun handoff(handoff: HandoffState) = base.copy(sheet = PaymentSheet.Handoff, handoff = handoff)
+
+    @Test
+    fun theHandoffSheetListsEveryItemWithACopyButton() {
+        show(handoff(HandoffState(app = mb, items = handoffItems)))
+        compose.onNodeWithText("Sao chép để dán").assertIsDisplayed()
+        compose.onNodeWithText("Ngân hàng nhận").assertIsDisplayed()
+        compose.onNodeWithText("1020 3344 556").assertIsDisplayed()
+        compose.onNodeWithText("95.000đ").assertIsDisplayed()
+        compose.onNodeWithText("Thanh toan don 77").assertIsDisplayed()
+        compose.onAllNodesWithText("Chép").assertCountEquals(4)
+        compose.onNodeWithText("Mở MB Bank").assertIsDisplayed()
+    }
+
+    @Test
+    fun copiedItemsShowDoneAndEachRowSendsItsOwnField() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, copied = setOf(HandoffField.Account))))
+        compose.onAllNodesWithText("Đã chép").assertCountEquals(1)
+        compose.onNodeWithText("95.000đ").performClick()
+        compose.onNodeWithText("Mở MB Bank").performClick()
+        assertEquals(listOf(PaymentIntent.CopyItem(HandoffField.Amount), PaymentIntent.OpenBankApp), intents)
+    }
+
+    @Test
+    fun afterOpeningTheAppTheSheetSaysTheMoneyIsNotConfirmedAndOffersThePendingList() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, opened = true)))
+        compose.onNodeWithText("Khôn chưa biết tiền đã chuyển hay chưa", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Mở MB Bank").assertDoesNotExist()
+        compose.onNodeWithText("Xem khoản chờ").performClick()
+        assertEquals(listOf(PaymentIntent.FinishHandoff), intents)
+    }
+
+    @Test
+    fun theOtherAppHandoffHasNoOpenButton() {
+        show(handoff(HandoffState(app = null, items = handoffItems)))
+        compose.onNodeWithText("tự mở app ngân hàng của bạn", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Xong, giữ ở Khoản chờ").performClick()
+        assertEquals(listOf(PaymentIntent.FinishHandoff), intents)
+    }
+
+    @Test
+    fun aMissingAppExplainsAndOffersToChangeAppWhileKeepingTheCopyRows() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, problem = HandoffProblem.NotInstalled)))
+        compose.onNodeWithText("MB Bank chưa được cài trên máy này", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Chọn app khác").performClick()
+        assertEquals(listOf(PaymentIntent.ChangeApp), intents)
+        compose.onNodeWithText("1020 3344 556").assertIsDisplayed()
+    }
+
+    @Test
+    fun anOpenFailureAndACopyFailureEachExplainThemselves() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, problem = HandoffProblem.OpenFailed)))
+        compose.onNodeWithText("Không mở được MB Bank", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCopyFailureOnlyAsksToTryAgain() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, problem = HandoffProblem.CopyFailed)))
+        compose.onNodeWithText("Không chép được. Hãy thử lại.").assertIsDisplayed()
+        compose.onNodeWithText("Chọn app khác").assertDoesNotExist()
+    }
+
+    @Test
+    fun whileOpeningTheOpenButtonIsOff() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, opening = true)))
+        compose.onNodeWithText("Mở MB Bank").assertIsNotEnabled()
     }
 
     @Test
