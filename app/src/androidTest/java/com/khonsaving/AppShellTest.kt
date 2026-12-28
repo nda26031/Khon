@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso.pressBack
+import android.Manifest
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.rule.GrantPermissionRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +20,11 @@ class AppShellTest {
     @get:Rule(order = 0)
     val onboarding = OnboardingRule()
 
+    // Cấp sẵn quyền camera để màn quét vào thẳng khung ngắm, không hiện hộp thoại hệ thống chặn test.
     @get:Rule(order = 1)
+    val camera: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
@@ -38,7 +44,7 @@ class AppShellTest {
     fun backFromScanReturnsToTheOriginatingTab() {
         openTab("Báo cáo")
         tab("Quét QR").performClick()
-        compose.onNodeWithText("Quét QR").assertIsDisplayed()
+        compose.onNodeWithText("Đặt mã QR vào trong khung").assertIsDisplayed()
 
         pressBack()
 

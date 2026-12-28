@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Khung ngắm bốn góc bo tròn của màn Quét QR, xuất theo Figma (260 x 260). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="260dp"
+    android:height="260dp"
+    android:viewportWidth="260"
+    android:viewportHeight="260">
+    <path
+        android:pathData="M4,60V28C4,12 12,4 28,4H60M200,4H232C248,4 256,12 256,28V60M256,200V232C256,248 248,256 232,256H200M60,256H28C12,256 4,248 4,232V200"
+        android:strokeWidth="7"
+        android:strokeColor="#12936A"
+        android:strokeLineCap="round" />
+</vector>

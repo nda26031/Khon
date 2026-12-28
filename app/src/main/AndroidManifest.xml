@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Camera chỉ được xin khi người dùng bấm Quét. Không bắt buộc có camera: máy không có vẫn chọn ảnh hoặc ghi tay được. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
     <!-- Chỉ hỏi app mở được từ màn hình chính để người dùng thêm app thanh toán khác; không cần quyền xem toàn bộ app đã cài. -->
     <queries>
         <intent>

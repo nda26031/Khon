@@ -329,4 +329,57 @@
 
     <!-- Cài đặt -->
     <string name="settings_banks_subtitle">Chọn ngân hàng, ví để mở khi thanh toán QR</string>
+
+    <!-- Quét QR (F07) -->
+    <string name="scan_title">Quét QR</string>
+    <string name="scan_close">Đóng màn quét</string>
+    <string name="scan_torch_on">Bật đèn pin</string>
+    <string name="scan_torch_off">Tắt đèn pin</string>
+    <string name="scan_instruction">Đặt mã QR vào trong khung</string>
+    <string name="scan_disclaimer">Khôn chỉ đọc mã, không chuyển tiền thay bạn.</string>
+    <string name="scan_pick_image">Chọn ảnh</string>
+    <string name="scan_manual">Ghi tay</string>
+    <string name="scan_blocked_title">Cần quyền camera để quét</string>
+    <string name="scan_blocked_body">Bạn vẫn có thể chọn ảnh mã QR hoặc ghi khoản bằng tay.</string>
+    <string name="scan_blocked_ask">Cấp quyền camera</string>
+    <string name="scan_blocked_settings">Mở cài đặt quyền</string>
+    <string name="scan_blocked_pick">Chọn ảnh từ máy</string>
+    <string name="scan_unavailable_title">Máy này chưa mở được camera</string>
+    <string name="scan_reading_image">Đang đọc ảnh…</string>
+    <string name="scan_detected_title">Đã đọc mã QR</string>
+    <string name="scan_field_bank">Ngân hàng nhận</string>
+    <string name="scan_field_account">Số tài khoản</string>
+    <string name="scan_field_amount">Số tiền</string>
+    <string name="scan_field_note">Nội dung</string>
+    <string name="scan_field_name">Tên người nhận (do mã khai, chưa xác minh)</string>
+    <string name="scan_bank_unknown">Ngân hàng mã %1$s</string>
+    <string name="scan_amount_missing">Chưa có trong mã, bạn nhập sau</string>
+    <string name="scan_note_missing">Mã không có nội dung</string>
+    <string name="scan_name_missing">Mã không ghi tên</string>
+    <string name="scan_detected_notice">Khôn chỉ đọc mã, không chuyển tiền thay bạn. Hãy kiểm tra lại người nhận trước khi chuyển.</string>
+    <string name="scan_crowded">Có nhiều mã QR trong khung. Hãy đưa chỉ một mã vào khung.</string>
+    <string name="scan_choose_title">Ảnh có nhiều mã QR</string>
+    <string name="scan_choose_body">Chọn mã bạn muốn dùng. Khôn không tự chọn thay bạn để tránh chuyển nhầm người nhận.</string>
+    <string name="scan_toast_already_pending">Mã này đã có trong khoản chờ.</string>
+    <string name="scan_toast_already_handled">Mã này đã được ghi vào sổ hoặc đã huỷ trước đó.</string>
+    <string name="scan_save">Lưu vào khoản chờ</string>
+    <string name="scan_rescan">Quét lại</string>
+    <string name="scan_pick_other">Chọn ảnh khác</string>
+    <string name="scan_damaged_title">Mã QR bị hỏng</string>
+    <string name="scan_damaged_checksum">Nội dung mã không khớp mã kiểm tra, nên mã có thể đã bị sửa hoặc quét sai. Hãy quét lại hoặc ghi tay.</string>
+    <string name="scan_damaged_structure">Mã bị cắt hoặc thiếu một phần. Hãy quét lại cho đủ cả mã, hoặc ghi tay.</string>
+    <string name="scan_damaged_missing">Mã thiếu thông tin bắt buộc. Hãy quét lại hoặc ghi tay.</string>
+    <string name="scan_damaged_amount">Số tiền trong mã không hợp lệ. Hãy quét lại hoặc ghi tay.</string>
+    <string name="scan_damaged_account">Ngân hàng hoặc số tài khoản trong mã sai định dạng. Hãy quét lại hoặc ghi tay.</string>
+    <string name="scan_unsupported_title">Khôn chưa hỗ trợ mã này</string>
+    <string name="scan_unsupported_not_payment">Đây không phải mã thanh toán. Khôn chỉ đọc mã VietQR chuyển khoản vào tài khoản.</string>
+    <string name="scan_unsupported_not_vietqr">Đây là mã thanh toán của hệ thống khác, ví dụ mã cửa hàng hoặc ví. Khôn chỉ đọc mã VietQR chuyển khoản vào tài khoản.</string>
+    <string name="scan_unsupported_card">Mã này chuyển tới số thẻ. Khôn chưa hỗ trợ chuyển tới số thẻ.</string>
+    <string name="scan_unsupported_service">Loại chuyển khoản trong mã chưa được hỗ trợ.</string>
+    <string name="scan_unsupported_currency">Mã dùng đơn vị tiền khác đồng Việt Nam nên Khôn chưa hỗ trợ.</string>
+    <string name="scan_unsupported_country">Mã không thuộc Việt Nam nên Khôn chưa hỗ trợ.</string>
+    <string name="scan_no_code_title">Không thấy mã QR trong ảnh</string>
+    <string name="scan_no_code_body">Hãy chọn ảnh rõ nét, có đủ cả mã QR, hoặc quét bằng camera.</string>
+    <string name="scan_image_unreadable_title">Không đọc được ảnh</string>
+    <string name="scan_image_unreadable_body">Hãy thử ảnh khác hoặc quét bằng camera.</string>
 </resources>
