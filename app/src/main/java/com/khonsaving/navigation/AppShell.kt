@@ -19,14 +19,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavBackStackEntry
@@ -38,11 +37,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.khonsaving.R
-import com.khonsaving.core.ui.component.KhonText
 import com.khonsaving.core.ui.component.KhonToastHost
 import com.khonsaving.core.ui.component.KhonToastTone
 import com.khonsaving.core.ui.component.rememberKhonToastState
-import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.feature.bank.presentation.BankSettingsRoute as BankSettingsContent
 import com.khonsaving.feature.category.presentation.CategoryRoute as CategoryContent
 import com.khonsaving.feature.home.presentation.HomeRoute as HomeContent
@@ -51,12 +48,14 @@ import com.khonsaving.feature.history.presentation.HistoryRoute as HistoryConten
 import com.khonsaving.feature.history.presentation.detail.HistoryDetailRoute as HistoryDetailContent
 import com.khonsaving.feature.onboarding.presentation.OnboardingRoute as OnboardingContent
 import com.khonsaving.feature.onboarding.presentation.OnboardingViewModel
+import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.feature.pending.presentation.PendingRoute as PendingContent
+import com.khonsaving.feature.scan.presentation.ScanBackdrop
+import com.khonsaving.feature.scan.presentation.ScanRoute as ScanContent
 import com.khonsaving.feature.report.presentation.ReportRoute as ReportContent
 import com.khonsaving.feature.report.presentation.calendar.ReportCalendarRoute as ReportCalendarContent
 import com.khonsaving.feature.settings.presentation.SettingsScreen
 import com.khonsaving.core.ui.theme.KhonSpacing
-import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.launch
@@ -93,6 +92,8 @@ internal fun AppShell() {
     // Chỉ chọn màn khởi động một lần; sau khi xong luồng giới thiệu, ta điều hướng thẳng về Trang chủ.
     val startDestination: Any = remember { if (onboarding.completed) HomeRoute else OnboardingDestination }
     val messages = rememberKhonToastState()
+    // Nền Scaffold tối khi màn quét đang hiện khung ngắm để vùng thanh hệ thống liền với nền camera.
+    var scanDark by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val undoneMessage = stringResource(R.string.entry_undone)
     val myQrMessage = stringResource(R.string.home_my_qr_soon)
@@ -102,8 +103,9 @@ internal fun AppShell() {
         currentDestination?.hasRoute(it.route::class) == true
     } ?: MainTab.Report.takeIf { currentDestination?.hasRoute(ReportCalendarDestination::class) == true }
 
+    val scanning = currentDestination?.hasRoute(ScanRoute::class) == true
     Scaffold(
-        containerColor = LocalKhonColors.current.page,
+        containerColor = if (scanning && scanDark) ScanBackdrop else LocalKhonColors.current.page,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { KhonToastHost(messages) },
         bottomBar = {
@@ -217,26 +219,28 @@ internal fun AppShell() {
             padded<SettingsRoute> {
                 SettingsScreen(openBanks = { controller.navigate(BankSettingsDestination) { launchSingleTop = true } })
             }
-            padded<ScanRoute> {
-                Box(Modifier.fillMaxSize()) {
-                    DestinationPlaceholder(R.string.destination_scan)
-                    TextButton(onClick = { controller.popBackStack() }) {
-                        KhonText(stringResource(R.string.navigation_back), style = LocalTextStyle.current, tone = KhonTextTone.Inherit)
-                    }
-                }
+            // Màn quét tự áp nền và lề của nó (nền camera tối tràn viền), nên không dùng `padded`.
+            composable<ScanRoute> {
+                ScanContent(
+                    close = { controller.popBackStack() },
+                    openManualEntry = {
+                        controller.navigate(EntryRoute(EntryKind.EXPENSE.name)) {
+                            popUpTo<ScanRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    openPending = {
+                        controller.navigate(PendingDestination) {
+                            popUpTo<ScanRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onDarkChange = { scanDark = it },
+                    // Chạy trong phạm vi của AppShell để thông báo vẫn hiện khi màn quét đã đóng.
+                    showMessage = { text, tone -> scope.launch { messages.show(text, tone) } },
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun DestinationPlaceholder(@StringRes title: Int) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        KhonText(
-            text = stringResource(title),
-            style = KhonType.TitleL,
-            tone = KhonTextTone.Primary,
-        )
     }
 }
 
