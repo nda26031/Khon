@@ -176,14 +176,26 @@ internal fun EntryScreen(state: EntryState, onIntent: (EntryIntent) -> Unit) {
         )
     }
     EntryCategorySheet(
-        state = state,
+        allCategories = state.categories,
+        kind = entry.kind,
+        selectedId = entry.categoryId,
+        busy = state.busy,
+        error = state.error,
+        failure = state.failure,
         visible = showCategories,
         dismiss = { onIntent(EntryIntent.DismissCategories) },
         select = { onIntent(EntryIntent.ChooseCategory(it.id)) },
         add = { onIntent(EntryIntent.AddCategory(it)) },
     )
     state.details?.let { details ->
-        EntryDetailsDialog(details, onIntent)
+        EntryDetailsDialog(
+            details = details,
+            onDismiss = { onIntent(EntryIntent.DismissDetails) },
+            onPickDate = { onIntent(EntryIntent.PickDate) },
+            onPickTime = { onIntent(EntryIntent.PickTime) },
+            onChangeNote = { onIntent(EntryIntent.ChangeNote(it)) },
+            onApply = { onIntent(EntryIntent.ApplyDetails) },
+        )
     }
     if (state.showExit && !state.draftConflict) {
         AlertDialog(

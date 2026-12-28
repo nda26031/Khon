@@ -24,7 +24,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -36,7 +35,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.khonsaving.R
-import com.khonsaving.core.ui.component.KhonToastTone
 
 /**
  * Màn Quét QR. Quyền camera chỉ được xin khi màn này mở ra, tức là ngay sau khi người dùng bấm Quét. Bị từ chối thì
@@ -46,15 +44,13 @@ import com.khonsaving.core.ui.component.KhonToastTone
 internal fun ScanRoute(
     close: () -> Unit,
     openManualEntry: () -> Unit,
-    openPending: () -> Unit,
+    openPayment: (sessionId: String) -> Unit,
     onDarkChange: (Boolean) -> Unit,
-    showMessage: (String, KhonToastTone) -> Unit,
     model: ScanViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val state by model.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val resources = LocalResources.current
 
     val policy = LocalCameraPermissionPolicy.current
     val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
@@ -92,18 +88,14 @@ internal fun ScanRoute(
     var torch by rememberSaveable { mutableStateOf(false) }
     var hasTorch by remember { mutableStateOf(false) }
 
+    // Quay lại màn quét (thoát khỏi màn Thanh toán) thì quét tiếp được mã khác.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.onIntent(ScanIntent.Resume) }
+
     LaunchedEffect(model, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             model.effect.collect { effect ->
                 when (effect) {
-                    is ScanEffect.OpenPending -> {
-                        if (effect.alreadyWaiting) {
-                            showMessage(resources.getString(R.string.scan_toast_already_pending), KhonToastTone.Info)
-                        }
-                        openPending()
-                    }
-                    ScanEffect.AlreadyHandled ->
-                        showMessage(resources.getString(R.string.scan_toast_already_handled), KhonToastTone.Info)
+                    is ScanEffect.OpenPayment -> openPayment(effect.sessionId)
                 }
             }
         }

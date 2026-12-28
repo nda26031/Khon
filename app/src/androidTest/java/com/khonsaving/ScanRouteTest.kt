@@ -14,24 +14,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.khonsaving.core.result.AppResult
 import com.khonsaving.core.ui.theme.KhonTheme
-import com.khonsaving.domain.ledger.model.NewPending
-import com.khonsaving.domain.ledger.model.PendingEdit
-import com.khonsaving.domain.ledger.model.PendingItem
-import com.khonsaving.domain.ledger.repository.PendingCancelResult
-import com.khonsaving.domain.ledger.repository.PendingConfirmResult
-import com.khonsaving.domain.ledger.repository.PendingRepository
-import com.khonsaving.domain.ledger.repository.PendingSaveResult
-import com.khonsaving.domain.ledger.repository.PendingUpdateResult
+import com.khonsaving.data.qr.InMemoryQrPaymentSession
 import com.khonsaving.domain.qr.repository.QrImageReadResult
 import com.khonsaving.domain.qr.repository.QrImageReader
 import com.khonsaving.feature.scan.presentation.CameraPermissionPolicy
 import com.khonsaving.feature.scan.presentation.LocalCameraPermissionPolicy
 import com.khonsaving.feature.scan.presentation.ScanRoute
 import com.khonsaving.feature.scan.presentation.ScanViewModel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,35 +73,16 @@ class ScanRouteTest {
         }
     }
 
-    private class FakePending : PendingRepository {
-        val saved = mutableListOf<NewPending>()
-
-        /** `null` nghĩa là lưu thành công như một khoản mới. */
-        var result: PendingSaveResult? = null
-        override val pending: Flow<AppResult<List<PendingItem>>> = emptyFlow()
-        override suspend fun save(item: NewPending): AppResult<PendingSaveResult> {
-            saved += item
-            val stored = PendingItem(
-                item.id, item.source, item.kind, item.amountVnd, item.date, item.minuteOfDay, item.categoryId, null, title = item.title,
-            )
-            return AppResult.Success(result ?: PendingSaveResult.Created(stored))
-        }
-        override suspend fun confirm(id: String): AppResult<PendingConfirmResult> = error("không dùng")
-        override suspend fun update(id: String, edit: PendingEdit): AppResult<PendingUpdateResult> = error("không dùng")
-        override suspend fun cancel(id: String): AppResult<PendingCancelResult> = error("không dùng")
-    }
-
     private var manualEntries = 0
-    private var pendingOpens = 0
+    private val opened = mutableListOf<String>()
     private var closes = 0
     private val darkChanges = mutableListOf<Boolean>()
-    private val messages = mutableListOf<String>()
     private val reader = FakeReader(QrImageReadResult.Found(listOf(VietQrTestCodes.payload(amount = "50000"))))
-    private val pending = FakePending()
+    private val session = InMemoryQrPaymentSession()
 
     private fun show(registry: Registry, canAskAgain: Boolean, granted: Boolean = false) {
         // Dựng ViewModel ngoài composable, đúng như lint yêu cầu.
-        val model = ScanViewModel(reader, pending)
+        val model = ScanViewModel(reader, session)
         compose.setContent {
         val owner = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = registry
@@ -124,9 +95,8 @@ class ScanRouteTest {
                 ScanRoute(
                     close = { closes++ },
                     openManualEntry = { manualEntries++ },
-                    openPending = { pendingOpens++ },
+                    openPayment = { opened += it },
                     onDarkChange = { darkChanges += it },
-                    showMessage = { text, _ -> messages += text },
                     model = model,
                 )
             }
@@ -200,7 +170,7 @@ class ScanRouteTest {
     }
 
     @Test
-    fun anImagePickedAfterDenialIsReadAndShownWithoutTheCamera() {
+    fun anImagePickedAfterDenialIsReadAndOpensThePaymentScreenWithoutTheCamera() {
         val image = Uri.parse("content://media/picker/1")
         val registry = Registry(ArrayDeque(listOf(false)), pickedImage = image)
         show(registry, canAskAgain = true)
@@ -209,11 +179,11 @@ class ScanRouteTest {
         compose.onNodeWithText("Chọn ảnh từ máy").performClick()
         compose.waitUntil(5_000) { reader.reads.isNotEmpty() }
         assertEquals(listOf(image.toString()), reader.reads)
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithTextCount("Đã đọc mã QR") > 0
-        }
-        compose.onNodeWithText("0123456789").assertIsDisplayed()
-        compose.onNodeWithText("50.000", substring = true).assertIsDisplayed()
+        compose.waitUntil(5_000) { opened.isNotEmpty() }
+        // Phiên giữ đúng mã vừa đọc; số tài khoản chỉ nằm trong bộ nhớ của phiên.
+        val payment = session.get(opened.single())!!
+        assertEquals("0123456789", payment.accountNumber)
+        assertEquals(50_000L, payment.amountVnd)
         assertEquals(1, registry.pickerLaunches)
     }
 
@@ -228,24 +198,11 @@ class ScanRouteTest {
         compose.onNodeWithText("Cần quyền camera để quét").assertIsDisplayed()
     }
 
-    @Test
-    fun savingAReadImageHandsOverToThePendingList() {
-        val registry = Registry(ArrayDeque(listOf(false)), pickedImage = Uri.parse("content://media/picker/2"))
-        show(registry, canAskAgain = true)
-        compose.waitForIdle()
-        compose.onNodeWithText("Chọn ảnh từ máy").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Lưu vào khoản chờ") > 0 }
-
-        compose.onNodeWithText("Lưu vào khoản chờ").performClick()
-        compose.waitUntil(5_000) { pendingOpens == 1 }
-        assertEquals(50_000L, pending.saved.single().amountVnd)
-    }
-
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String): Int =
         onAllNodesWithText(text).fetchSemanticsNodes().size
 
     @Test
-    fun anImageWithTwoPaymentCodesLetsTheUserChooseBeforeAnythingIsSaved() {
+    fun anImageWithTwoPaymentCodesLetsTheUserChooseBeforeAnythingOpens() {
         reader.result = QrImageReadResult.Found(
             listOf(
                 VietQrTestCodes.payload(amount = "50000", account = "1111111111"),
@@ -256,42 +213,20 @@ class ScanRouteTest {
         compose.waitForIdle()
         compose.onNodeWithText("Chọn ảnh từ máy").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Ảnh có nhiều mã QR") > 0 }
-        assertTrue(pending.saved.isEmpty())
+        assertTrue(opened.isEmpty())
 
         compose.onNodeWithText("2222222222").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Lưu vào khoản chờ") > 0 }
-        compose.onNodeWithText("Lưu vào khoản chờ").performClick()
-        compose.waitUntil(5_000) { pendingOpens == 1 }
-        assertEquals(70_000L, pending.saved.single().amountVnd)
+        compose.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(70_000L, session.get(opened.single())!!.amountVnd)
     }
 
     @Test
-    fun aPendingThatWasAlreadyWaitingOpensTheListWithANotice() {
-        pending.result = PendingSaveResult.AlreadyPending(
-            PendingItem("x", com.khonsaving.domain.ledger.model.PendingSource.QR, null, 50_000, "2026-12-25", 600, null, null, title = ""),
-        )
-        savedFlow(Uri.parse("content://media/picker/4"))
-        assertEquals(1, pendingOpens)
-        assertEquals(listOf("Mã này đã có trong khoản chờ."), messages)
-    }
-
-    @Test
-    fun aCodeAlreadyHandledStaysOnTheScanScreenWithANotice() {
-        pending.result = PendingSaveResult.AlreadyHandled
-        savedFlow(Uri.parse("content://media/picker/5"))
-        compose.waitUntil(5_000) { messages.isNotEmpty() }
-        assertEquals(0, pendingOpens)
-        assertEquals(listOf("Mã này đã được ghi vào sổ hoặc đã huỷ trước đó."), messages)
-        // Bảng kết quả đã đóng, màn quay lại sẵn sàng quét hoặc chọn ảnh khác.
-        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Lưu vào khoản chờ") == 0 }
-    }
-
-    private fun savedFlow(image: Uri) {
-        show(Registry(ArrayDeque(listOf(false)), pickedImage = image), canAskAgain = true)
+    fun aDamagedImageShowsTheProblemSheetAndOpensNothing() {
+        reader.result = QrImageReadResult.Found(listOf(VietQrTestCodes.tampered(VietQrTestCodes.payload())))
+        show(Registry(ArrayDeque(listOf(false)), pickedImage = Uri.parse("content://media/picker/4")), canAskAgain = true)
         compose.waitForIdle()
         compose.onNodeWithText("Chọn ảnh từ máy").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Lưu vào khoản chờ") > 0 }
-        compose.onNodeWithText("Lưu vào khoản chờ").performClick()
-        compose.waitUntil(5_000) { messages.isNotEmpty() || pendingOpens > 0 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Mã QR bị hỏng") > 0 }
+        assertTrue(opened.isEmpty())
     }
 }

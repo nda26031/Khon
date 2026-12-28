@@ -19,3 +19,6 @@ internal fun dateAndTime(date: String, minute: Int): String {
     val calendarDate = date.split('-').asReversed().joinToString("/")
     return stringResource(R.string.entry_date_at, calendarDate, clock)
 }
+
+/** Số tài khoản chia nhóm bốn ký tự cho dễ đối chiếu bằng mắt: `10203344556` thành `1020 3344 556`. */
+internal fun formatAccount(account: String): String = account.chunked(4).joinToString(" ")

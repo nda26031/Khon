@@ -51,6 +51,7 @@ import com.khonsaving.feature.onboarding.presentation.OnboardingViewModel
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.feature.pending.presentation.PendingRoute as PendingContent
 import com.khonsaving.feature.scan.presentation.ScanBackdrop
+import com.khonsaving.feature.payment.presentation.PaymentRoute as PaymentContent
 import com.khonsaving.feature.scan.presentation.ScanRoute as ScanContent
 import com.khonsaving.feature.report.presentation.ReportRoute as ReportContent
 import com.khonsaving.feature.report.presentation.calendar.ReportCalendarRoute as ReportCalendarContent
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
 @Serializable private data object ReportCalendarDestination
 @Serializable private data object CategoriesDestination
 @Serializable private data object PendingDestination
+@Serializable private data class PaymentDestination(val id: String)
 @Serializable private data object BankSettingsDestination
 @Serializable private data object OnboardingDestination
 @Serializable private data object HistoryRoute
@@ -229,14 +231,22 @@ internal fun AppShell() {
                             launchSingleTop = true
                         }
                     },
+                    // Đẩy màn Thanh toán lên trên màn quét: thoát ra thì quay lại khung ngắm để quét mã khác.
+                    openPayment = { id -> controller.navigate(PaymentDestination(id)) { launchSingleTop = true } },
+                    onDarkChange = { scanDark = it },
+                )
+            }
+            padded<PaymentDestination> {
+                PaymentContent(
+                    close = { controller.popBackStack() },
+                    // Khoản chờ đã lưu: bỏ cả màn Thanh toán lẫn màn quét, tới thẳng danh sách khoản chờ.
                     openPending = {
                         controller.navigate(PendingDestination) {
                             popUpTo<ScanRoute> { inclusive = true }
                             launchSingleTop = true
                         }
                     },
-                    onDarkChange = { scanDark = it },
-                    // Chạy trong phạm vi của AppShell để thông báo vẫn hiện khi màn quét đã đóng.
+                    // Chạy trong phạm vi của AppShell để thông báo vẫn hiện khi màn Thanh toán đã đóng.
                     showMessage = { text, tone -> scope.launch { messages.show(text, tone) } },
                 )
             }

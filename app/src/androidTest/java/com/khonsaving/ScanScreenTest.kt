@@ -9,13 +9,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.khonsaving.core.result.AppError
 import com.khonsaving.core.ui.theme.KhonTheme
 import com.khonsaving.domain.qr.model.DamagedReason
 import com.khonsaving.domain.qr.model.UnsupportedReason
 import com.khonsaving.domain.qr.model.VietQrPayment
 import com.khonsaving.feature.scan.presentation.ScanCameraAccess
-import com.khonsaving.feature.scan.presentation.ScanDetected
 import com.khonsaving.feature.scan.presentation.ScanIntent
 import com.khonsaving.feature.scan.presentation.ScanPhase
 import com.khonsaving.feature.scan.presentation.ScanProblem
@@ -59,7 +57,6 @@ class ScanScreenTest {
         }
     }
 
-    private fun detected(p: VietQrPayment = payment) = ScanState(ScanPhase.Detected(ScanDetected(p, "id-1")))
     private fun problem(p: ScanProblem) = ScanState(ScanPhase.Problem(p))
 
     @Test
@@ -129,49 +126,6 @@ class ScanScreenTest {
         show(access = ScanCameraAccess.CanAsk)
         compose.onNodeWithContentDescription("Quay lại").performClick()
         assertEquals(1, closes)
-    }
-
-    @Test
-    fun aReadCodeShowsEveryFieldTheCodeHasAndMarksTheNameUnverified() {
-        show(detected())
-        compose.onNodeWithText("Đã đọc mã QR").assertIsDisplayed()
-        compose.onNodeWithText("MBBank").assertIsDisplayed()
-        compose.onNodeWithText("0123456789").assertIsDisplayed()
-        compose.onNodeWithText("80.000", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Tien an trua").assertIsDisplayed()
-        compose.onNodeWithText("NGUYEN VAN A").assertIsDisplayed()
-        compose.onNodeWithText("Tên người nhận (do mã khai, chưa xác minh)").assertIsDisplayed()
-    }
-
-    @Test
-    fun missingFieldsAreSaidToBeMissingInsteadOfBeingFilledIn() {
-        show(detected(payment.copy(bankBin = "999999", amountVnd = null, note = null, declaredName = null)))
-        compose.onNodeWithText("Ngân hàng mã 999999").assertIsDisplayed()
-        compose.onNodeWithText("Chưa có trong mã, bạn nhập sau").assertIsDisplayed()
-        compose.onNodeWithText("Mã không có nội dung").assertIsDisplayed()
-        compose.onNodeWithText("Mã không ghi tên").assertIsDisplayed()
-    }
-
-    @Test
-    fun saveAndRescanSendTheirIntents() {
-        show(detected())
-        compose.onNodeWithText("Lưu vào khoản chờ").performClick()
-        compose.onNodeWithText("Quét lại").performClick()
-        assertEquals(listOf(ScanIntent.Save, ScanIntent.Dismiss), intents)
-    }
-
-    @Test
-    fun whileSavingBothButtonsAreDisabled() {
-        show(detected().copy(saving = true))
-        compose.onNodeWithText("Lưu vào khoản chờ").assertIsNotEnabled()
-        compose.onNodeWithText("Quét lại").assertIsNotEnabled()
-    }
-
-    @Test
-    fun aSaveErrorIsShownInTheSheet() {
-        show(detected().copy(saveError = AppError.Storage()))
-        compose.onNodeWithText("Lưu vào khoản chờ").assertIsDisplayed()
-        compose.onNodeWithText("Không thể xử lý dữ liệu", substring = true).assertIsDisplayed()
     }
 
     @Test
