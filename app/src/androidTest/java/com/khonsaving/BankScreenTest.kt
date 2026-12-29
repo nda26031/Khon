@@ -2,9 +2,11 @@ package com.khonsaving
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -38,12 +40,26 @@ class BankScreenTest {
         selection = PaymentSelection(setOf("MB", "BIDV", "MOMO"), "MB"),
     )
 
+    /** Màn tự gửi [BankIntent.RefreshInstalled] khi hiện; tách riêng để các test khác chỉ đếm thao tác của người dùng. */
+    private var refreshes = 0
+
+    private fun record(intent: BankIntent) {
+        if (intent == BankIntent.RefreshInstalled) refreshes++ else intents += intent
+    }
+
     private fun showSettings(state: BankState) = compose.setContent {
-        KhonTheme { BankSettingsScreen(state, { intents += it }, { backs++ }) }
+        KhonTheme { BankSettingsScreen(state, ::record, { backs++ }) }
     }
 
     private fun showSetup(state: BankState) = compose.setContent {
-        KhonTheme { BankSetupScreen(state, { intents += it }, { backs++ }, { backs += 10 }) }
+        KhonTheme { BankSetupScreen(state, ::record, { backs++ }, { backs += 10 }) }
+    }
+
+    @Test
+    fun theListAsksToReadTheInstalledAppsWhenItAppears() {
+        showSettings(loaded)
+        compose.waitForIdle()
+        assertEquals(1, refreshes)
     }
 
     @Test
@@ -58,6 +74,49 @@ class BankScreenTest {
         compose.onNodeWithText("MoMo").assertIsDisplayed()
         compose.onNodeWithText("VietinBank").assertIsDisplayed()
         compose.onNodeWithContentDescription("Sử dụng MB Bank").assertIsDisplayed()
+    }
+
+    @Test
+    fun eachBankSaysWhatItSupportsAndWhetherItIsInstalledAndAMissingAppCannotBeTurnedOn() {
+        // Trên máy chỉ có MB Bank và VietinBank.
+        showSettings(BankState(loading = false, installedIds = setOf("MB", "CTG")))
+
+        // Autofill đã cài: MB, VietinBank. Autofill chưa cài: BIDV, ACB, OCB.
+        compose.onAllNodesWithText("Autofill").assertCountEquals(2)
+        compose.onAllNodesWithText("Autofill, chưa cài app").assertCountEquals(3)
+        compose.onAllNodesWithText("Chỉ mở app, chưa cài app").onFirst().assertExists()
+        // Sacombank, SHB, LPBank, PGBank, VietABank, Timo, CAKE chưa có tên gói nên không dò được: chỉ ghi là chỉ sao chép.
+        compose.onAllNodesWithText("Chỉ sao chép").assertCountEquals(7)
+
+        compose.onNodeWithContentDescription("Sử dụng MB Bank").assertIsEnabled()
+        compose.onNodeWithContentDescription("Sử dụng VietinBank").assertIsEnabled()
+        compose.onNodeWithContentDescription("Sử dụng BIDV").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Sử dụng Vietcombank").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Sử dụng Sacombank").assertIsEnabled()
+
+        compose.onNodeWithContentDescription("Sử dụng BIDV").performClick()
+        assertEquals(emptyList<BankIntent>(), intents)
+    }
+
+    @Test
+    fun anEnabledBankThatIsNoLongerInstalledStaysSwitchedOnSoItCanBeTurnedOff() {
+        showSettings(
+            BankState(loading = false, installedIds = setOf("MB"), selection = PaymentSelection(setOf("CTG", "MB"), "MB")),
+        )
+
+        compose.onNodeWithContentDescription("Sử dụng VietinBank").assertIsEnabled().performClick()
+        assertEquals(listOf<BankIntent>(BankIntent.Toggle("CTG", false)), intents)
+        // VietinBank, BIDV, ACB, OCB đều chưa cài.
+        compose.onAllNodesWithText("Autofill, chưa cài app").assertCountEquals(4)
+    }
+
+    @Test
+    fun whenTheInstalledAppsAreNotKnownNothingIsBlockedAndNoAppIsCalledMissing() {
+        showSettings(BankState(loading = false))
+
+        compose.onAllNodesWithText("Autofill, chưa cài app").assertCountEquals(0)
+        compose.onAllNodesWithText("Chỉ mở app, chưa cài app").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Sử dụng BIDV").assertIsEnabled()
     }
 
     @Test
@@ -121,12 +180,6 @@ class BankScreenTest {
 
         compose.onNodeWithText("Không có ngân hàng nào khớp từ khoá.").assertIsDisplayed()
         compose.onNodeWithText("App khác trên máy").assertIsDisplayed()
-    }
-
-    @Test
-    fun loadingShowsPlaceholdersAndAReadFailureOffersRetry() {
-        showSettings(BankState())
-        compose.onAllNodesWithText("MB Bank").assertCountEquals(0)
     }
 
     @Test

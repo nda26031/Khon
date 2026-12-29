@@ -27,10 +27,21 @@ internal data class BankState(
     val query: String = "",
     val saving: Boolean = false,
     val picker: AppPickerState? = null,
+    /** Mã các app trong danh sách đã cài trên máy; `null` là chưa biết (đang đọc hoặc đọc lỗi) nên không chặn gì. */
+    val installedIds: Set<String>? = null,
 ) {
     val apps: List<PaymentApp> get() = PaymentAppCatalog.apps + customApps
     val order: List<String> get() = apps.map { it.id }
     val searching: Boolean get() = query.isNotBlank()
+
+    /**
+     * Chỉ bật được app đã cài trên máy. App không biết tên gói (chỉ sao chép) và app người dùng chọn từ máy không thể
+     * "chưa cài" nên luôn bật được; chưa biết trạng thái cài đặt thì không chặn.
+     */
+    fun canEnable(app: PaymentApp): Boolean {
+        val installed = installedIds ?: return true
+        return app.isCustom || app.candidatePackages.isEmpty() || app.id in installed
+    }
 
     /** App khớp từ khoá, không phân biệt hoa thường và dấu. */
     val matches: List<PaymentApp>
@@ -54,6 +65,8 @@ internal sealed interface BankIntent {
     data class PickInstalled(val app: InstalledApp) : BankIntent
     data object Save : BankIntent
     data object Retry : BankIntent
+    /** Đọc lại app đã cài, gọi khi quay lại màn (người dùng có thể vừa cài app xong). */
+    data object RefreshInstalled : BankIntent
 }
 
 internal sealed interface BankEffect {

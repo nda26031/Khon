@@ -26,6 +26,10 @@ internal fun bankLogoOf(appId: String): Int? = when (appId) {
     "SSB" -> R.drawable.bank_ssb
     "LPB" -> R.drawable.bank_lpb
     "AGR" -> R.drawable.bank_agr
+    "PGB" -> R.drawable.bank_pgb
+    "VAB" -> R.drawable.bank_vab
+    "TIMO" -> R.drawable.bank_timo
+    "CAKE" -> R.drawable.bank_cake
     "MOMO" -> R.drawable.bank_momo
     "ZALOPAY" -> R.drawable.bank_zalopay
     "VIETTELPAY" -> R.drawable.bank_viettelpay

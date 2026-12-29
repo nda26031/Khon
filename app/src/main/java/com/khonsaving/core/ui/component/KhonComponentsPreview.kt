@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.khonsaving.navigation.KhonBottomBar
@@ -78,7 +79,7 @@ private fun ContentPreview() = KhonTheme {
         KhonBannerTone.entries.forEach {
             KhonBanner("Nội dung thông báo ngắn, rõ việc cần làm tiếp.", it)
         }
-        KhonBankRow("MB", "MB Bank", true, {}, openAppOnly = true, isDefault = true, logo = R.drawable.bank_mb)
+        KhonBankRow("MB", "MB Bank", true, {}, status = stringResource(R.string.design_system_bank_open_only), isDefault = true, logo = R.drawable.bank_mb)
         KhonBankRow("VD", "Ngân hàng ví dụ", false, {})
     }
 }

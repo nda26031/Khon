@@ -27,6 +27,9 @@ class BankSettingsFlowTest {
     @get:Rule(order = 0)
     val onboarding = OnboardingRule()
 
+    @get:Rule(order = 0)
+    val installed = AllAppsInstalledRule()
+
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 

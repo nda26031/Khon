@@ -37,7 +37,10 @@ internal fun KhonBankRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    openAppOnly: Boolean = false,
+    /** Dòng chữ nhỏ dưới tên (mức hỗ trợ, đã cài hay chưa); `null` thì không hiện. */
+    status: String? = null,
+    /** `false` thì công tắc mờ và không bấm được (ví dụ app chưa cài trên máy). */
+    toggleEnabled: Boolean = true,
     isDefault: Boolean = false,
     onMakeDefault: (() -> Unit)? = null,
     @DrawableRes logo: Int? = null,
@@ -85,9 +88,9 @@ internal fun KhonBankRow(
             }
             Column(Modifier.weight(1f)) {
                 KhonText(name, tone = KhonTextTone.Primary, style = KhonType.BodyL, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (openAppOnly) {
+                if (status != null) {
                     KhonText(
-                        stringResource(R.string.design_system_bank_open_only),
+                        status,
                         tone = KhonTextTone.Secondary,
                         style = KhonType.LabelS,
                     )
@@ -101,6 +104,7 @@ internal fun KhonBankRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             contentDescription = stringResource(R.string.design_system_bank_toggle, name),
+            enabled = toggleEnabled,
         )
     }
 }

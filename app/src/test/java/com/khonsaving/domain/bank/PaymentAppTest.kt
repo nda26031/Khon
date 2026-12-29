@@ -1,5 +1,6 @@
 package com.khonsaving.domain.bank
 
+import com.khonsaving.domain.bank.model.HandoffSupport
 import com.khonsaving.domain.bank.model.PaymentApp
 import com.khonsaving.domain.bank.model.PaymentAppCatalog
 import org.junit.Assert.assertEquals
@@ -19,15 +20,49 @@ class PaymentAppTest {
     }
 
     @Test
-    fun appsThatCanAutofillComeFirstAndKeepTheirDeclaredOrder() {
-        val apps = PaymentAppCatalog.apps
-        val autofill = apps.takeWhile { !it.openAppOnly }
+    fun onlyTheFiveAppsVietQrMarksAsAutofillCanAutofill() {
+        // Theo vietqr.io/deeplink (autofill = 1, tra ngày 28/12/2026). Thêm app vào đây phải kèm nguồn như vậy.
+        val autofill = PaymentAppCatalog.apps.filter { it.handoff == HandoffSupport.Autofill }
+        assertEquals(mapOf("MB" to "mb", "BIDV" to "bidv", "CTG" to "icb", "ACB" to "acb", "OCB" to "ocb"), autofill.associate { it.id to it.vietQrAppId })
+        assertTrue(autofill.none { it.openAppOnly })
+        assertTrue(PaymentAppCatalog.apps.filter { it !in autofill }.all { it.openAppOnly && it.vietQrAppId == null })
+    }
 
-        // Mọi app tự điền được nằm dồn ở đầu; sau đó không còn app tự điền nào xen vào.
-        assertEquals(listOf("MB", "BIDV", "VCB", "TCB"), autofill.map { it.id })
-        assertTrue(apps.drop(autofill.size).all { it.openAppOnly })
-        // Nhóm chỉ mở app giữ thứ tự khai báo.
-        assertEquals(listOf("CTG", "MOMO", "ZALOPAY", "VIETTELPAY", "ACB"), apps.drop(autofill.size).take(5).map { it.id })
+    @Test
+    fun appsThatCanAutofillComeFirstAndEveryoneElseKeepsTheDeclaredOrder() {
+        val sorted = listOf(
+            PaymentApp("A", "A", "A"),
+            PaymentApp("B", "B", "B", packages = listOf("b.c"), vietQrAppId = "b"),
+            PaymentApp("C", "C", "C"),
+        ).sortedBy { it.openAppOnly }
+        assertEquals(listOf("B", "A", "C"), sorted.map { it.id })
+        // Năm app điền sẵn lên đầu theo thứ tự khai báo, sau đó là phần còn lại.
+        assertEquals(listOf("MB", "BIDV", "CTG", "ACB", "OCB", "VCB", "MOMO"), PaymentAppCatalog.apps.take(7).map { it.id })
+    }
+
+    @Test
+    fun theHandoffLevelFollowsWhatWeKnowAboutTheApp() {
+        assertEquals(HandoffSupport.Autofill, PaymentAppCatalog.find("MB")!!.handoff)
+        assertEquals(HandoffSupport.OpenAndCopy, PaymentAppCatalog.find("VCB")!!.handoff)
+        // Có mã VietQR mà không biết gói nào để mở thì không thể gọi là điền sẵn.
+        assertEquals(HandoffSupport.CopyOnly, PaymentApp("A", "A", "A", vietQrAppId = "a").handoff)
+        assertEquals(HandoffSupport.CopyOnly, PaymentAppCatalog.find("STB")!!.handoff)
+        assertEquals(HandoffSupport.Autofill, PaymentApp("A", "A", "A", packages = listOf("a.b"), vietQrAppId = "a").handoff)
+        assertEquals(HandoffSupport.OpenAndCopy, PaymentApp.custom("com.example.pay", "Ví").handoff)
+    }
+
+    @Test
+    fun candidatePackagesAreWellFormedAndNeverShared() {
+        val all = PaymentAppCatalog.apps.flatMap { it.candidatePackages }
+        val format = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+""")
+        assertTrue(all.all { format.matches(it) })
+        assertEquals(all.size, all.toSet().size)
+    }
+
+    @Test
+    fun banksWithoutAReliablePackageAreCopyOnlyInsteadOfGuessing() {
+        val copyOnly = PaymentAppCatalog.apps.filter { it.handoff == HandoffSupport.CopyOnly }.map { it.id }.toSet()
+        assertEquals(setOf("STB", "SHB", "LPB", "PGB", "VAB", "TIMO", "CAKE"), copyOnly)
     }
 
     @Test

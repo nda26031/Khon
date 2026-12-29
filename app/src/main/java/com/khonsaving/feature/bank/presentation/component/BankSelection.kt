@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,7 @@ import com.khonsaving.core.ui.component.KhonTextTone
 import com.khonsaving.core.ui.format.messageRes
 import com.khonsaving.core.ui.theme.KhonType
 import com.khonsaving.core.ui.theme.LocalKhonColors
+import com.khonsaving.domain.bank.model.HandoffSupport
 import com.khonsaving.domain.bank.model.PaymentApp
 import com.khonsaving.feature.bank.presentation.BankIntent
 import com.khonsaving.feature.bank.presentation.bankLogoOf
@@ -37,6 +40,8 @@ internal fun BankSelection(
     grouped: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // Người dùng có thể vừa cài app ngân hàng xong rồi quay lại nên đọc lại mỗi lần màn hiện lại.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onIntent(BankIntent.RefreshInstalled) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KhonSearch(
             value = state.query,
@@ -94,7 +99,7 @@ private fun SearchResults(state: BankState, onIntent: (BankIntent) -> Unit) {
             name = stringResource(R.string.bank_other_app),
             checked = false,
             onCheckedChange = { onIntent(BankIntent.OpenPicker) },
-            openAppOnly = true,
+            status = stringResource(R.string.design_system_bank_open_only),
         )
     }
 }
@@ -108,13 +113,33 @@ private fun BankCard(apps: List<PaymentApp>, state: BankState, onIntent: (BankIn
                 name = app.label,
                 checked = state.selection.isEnabled(app.id),
                 onCheckedChange = { onIntent(BankIntent.Toggle(app.id, it)) },
-                openAppOnly = app.openAppOnly,
+                status = bankStatus(app, state),
+                toggleEnabled = state.selection.isEnabled(app.id) || state.canEnable(app),
                 isDefault = state.selection.defaultId == app.id,
                 onMakeDefault = { onIntent(BankIntent.MakeDefault(app.id)) },
                 logo = bankLogoOf(app.id),
             )
         }
     }
+}
+
+/**
+ * Dòng mô tả dưới tên: mức hỗ trợ (Autofill hay chỉ mở app) và, khi biết app chưa cài, thêm "chưa cài app".
+ * App không biết tên gói thì không dò được nên chỉ ghi là chỉ sao chép.
+ */
+@Composable
+private fun bankStatus(app: PaymentApp, state: BankState): String {
+    val missing = !app.isCustom && app.candidatePackages.isNotEmpty() && state.installedIds?.let { app.id !in it } == true
+    val autofill = app.handoff == HandoffSupport.Autofill
+    return stringResource(
+        when {
+            app.candidatePackages.isEmpty() -> R.string.bank_status_copy_only
+            autofill && missing -> R.string.bank_status_autofill_missing
+            missing -> R.string.bank_status_open_only_missing
+            autofill -> R.string.bank_status_autofill
+            else -> R.string.design_system_bank_open_only
+        },
+    )
 }
 
 @Composable
