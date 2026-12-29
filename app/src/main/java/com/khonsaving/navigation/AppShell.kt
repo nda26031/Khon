@@ -51,7 +51,9 @@ import com.khonsaving.feature.onboarding.presentation.OnboardingViewModel
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.feature.pending.presentation.PendingRoute as PendingContent
 import com.khonsaving.feature.scan.presentation.ScanBackdrop
+import com.khonsaving.feature.payment.presentation.PaymentReturnContent
 import com.khonsaving.feature.payment.presentation.PaymentRoute as PaymentContent
+import com.khonsaving.feature.payment.presentation.ReturnPromptEffect
 import com.khonsaving.feature.scan.presentation.ScanRoute as ScanContent
 import com.khonsaving.feature.report.presentation.ReportRoute as ReportContent
 import com.khonsaving.feature.report.presentation.calendar.ReportCalendarRoute as ReportCalendarContent
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
 @Serializable private data object CategoriesDestination
 @Serializable private data object PendingDestination
 @Serializable private data class PaymentDestination(val id: String)
+@Serializable private data object PaymentReturnDestination
 @Serializable private data object BankSettingsDestination
 @Serializable private data object OnboardingDestination
 @Serializable private data object HistoryRoute
@@ -104,6 +107,13 @@ internal fun AppShell() {
     val selectedTab = MainTab.entries.firstOrNull {
         currentDestination?.hasRoute(it.route::class) == true
     } ?: MainTab.Report.takeIf { currentDestination?.hasRoute(ReportCalendarDestination::class) == true }
+
+    // Quay lại Khôn sau khi rời sang app ngân hàng: hỏi "Bạn đã trả chưa?" ở bất kỳ màn nào đang mở.
+    ReturnPromptEffect(onShowReturn = {
+        if (controller.currentDestination?.hasRoute(PaymentReturnDestination::class) != true) {
+            controller.navigate(PaymentReturnDestination) { launchSingleTop = true }
+        }
+    })
 
     val scanning = currentDestination?.hasRoute(ScanRoute::class) == true
     Scaffold(
@@ -234,6 +244,24 @@ internal fun AppShell() {
                     // Đẩy màn Thanh toán lên trên màn quét: thoát ra thì quay lại khung ngắm để quét mã khác.
                     openPayment = { id -> controller.navigate(PaymentDestination(id)) { launchSingleTop = true } },
                     onDarkChange = { scanDark = it },
+                )
+            }
+            padded<PaymentReturnDestination> {
+                PaymentReturnContent(
+                    // Xong (đã ghi, đã huỷ, không còn khoản): đóng cả luồng quét và thanh toán, về Trang chủ.
+                    finish = {
+                        if (!controller.popBackStack(HomeRoute, inclusive = false)) {
+                            controller.navigate(HomeRoute) { launchSingleTop = true }
+                        }
+                    },
+                    // Để sau: giữ khoản ở Khoản chờ; Back từ đó về Trang chủ.
+                    openPending = {
+                        controller.navigate(PendingDestination) {
+                            popUpTo(HomeRoute)
+                            launchSingleTop = true
+                        }
+                    },
+                    showMessage = { text, tone -> scope.launch { messages.show(text, tone) } },
                 )
             }
             padded<PaymentDestination> {
