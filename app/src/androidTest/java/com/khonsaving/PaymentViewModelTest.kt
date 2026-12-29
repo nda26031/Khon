@@ -271,7 +271,9 @@ class PaymentViewModelTest {
         model.onIntent(PaymentIntent.OpenBankApp)
         val handoff = withTimeout(5_000) { model.state.first { it.handoff?.opened == true } }.handoff!!
         assertFalse(handoff.opening)
-        assertEquals(listOf("MB"), launcher.opened)
+        // MB là app điền sẵn: mở qua liên kết của VietQR, không qua intent mở app.
+        assertTrue(launcher.opened.isEmpty())
+        assertEquals(1, launcher.openedLinks.size)
 
         val tracked = tracker.current.value!!
         assertEquals(id, tracked.pendingId)
@@ -280,6 +282,66 @@ class PaymentViewModelTest {
         assertFalse(tracked.toString().contains("80000"))
         // Mở app thành công chưa phải là đã chuyển tiền: khoản vẫn là khoản chờ, chưa vào sổ.
         assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun anAutofillAppOpensThroughTheVietQrLinkWithTheSavedFields() = runBlocking {
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        val handoff = model.handedOff()
+        val expected = "https://dl.vietqr.io/pay?app=mb&am=80000&tn=Tien+an+trua&ba=0123456789@mb&url=https://www.vietqr.io/deeplink"
+        assertEquals(expected, handoff.autofillLink)
+
+        model.onIntent(PaymentIntent.OpenBankApp)
+        withTimeout(5_000) { model.state.first { it.handoff?.opened == true } }
+        assertEquals(listOf(expected), launcher.openedLinks)
+        assertEquals("MB", tracker.current.value!!.appId)
+        // Liên kết có số tài khoản nên không được lọt vào dữ liệu bàn giao cho F10.
+        assertFalse(tracker.current.value.toString().contains("0123456789"))
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun anAutofillAppThatIsNotInstalledIsReportedBeforeAnyLinkLeavesTheDevice() = runBlocking {
+        launcher.installed = emptySet()
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.OpenBankApp)
+        assertEquals(HandoffProblem.NotInstalled, withTimeout(5_000) { model.state.first { it.handoff?.problem != null } }.handoff!!.problem)
+        assertTrue(launcher.openedLinks.isEmpty())
+        assertNull(tracker.current.value)
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun aLinkThatCannotBeOpenedIsReportedAsOpenFailed() = runBlocking {
+        launcher.openResult = AppResult.Success(LaunchResult.Failed)
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.Transfer)
+        model.handedOff()
+        model.onIntent(PaymentIntent.OpenBankApp)
+        assertEquals(HandoffProblem.OpenFailed, withTimeout(5_000) { model.state.first { it.handoff?.problem != null } }.handoff!!.problem)
+        assertNull(tracker.current.value)
+    }
+
+    @Test
+    fun anAppWithoutAVietQrCodeStillOpensWithTheOrdinaryIntent() = runBlocking {
+        apps = FakeApps(PaymentAppSettings(selection = PaymentSelection(enabled = setOf("MB", "VCB"), defaultId = "MB")))
+        launcher.installed = setOf("MB", "VCB")
+        val (model, _) = model()
+        model.ready()
+        model.onIntent(PaymentIntent.OpenApps)
+        model.onIntent(PaymentIntent.ChooseApp("VCB"))
+        val handoff = model.handedOff()
+        assertNull(handoff.autofillLink)
+        model.onIntent(PaymentIntent.OpenBankApp)
+        withTimeout(5_000) { model.state.first { it.handoff?.opened == true } }
+        assertEquals(listOf("VCB"), launcher.opened)
+        assertTrue(launcher.openedLinks.isEmpty())
     }
 
     @Test

@@ -3,8 +3,10 @@ package com.khonsaving.feature.payment.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.khonsaving.core.presentation.mvi.MviViewModel
+import com.khonsaving.core.result.AppResult
 import com.khonsaving.core.result.fold
 import com.khonsaving.domain.bank.model.PaymentApp
+import com.khonsaving.domain.bank.model.VietQrDeeplink
 import com.khonsaving.domain.bank.repository.LaunchResult
 import com.khonsaving.domain.bank.repository.PaymentAppLauncher
 import com.khonsaving.domain.bank.repository.PaymentAppRepository
@@ -277,6 +279,9 @@ internal class PaymentViewModel @Inject constructor(
                     app = app,
                     items = handoffItems(recipient, savedAmount ?: current.amountVnd, current.transferContent),
                     alreadyWaiting = alreadyWaiting,
+                    autofillLink = app?.let {
+                        VietQrDeeplink.payLink(it, recipient.accountNumber, recipient.bankBin, savedAmount ?: current.amountVnd, current.transferContent)
+                    },
                 ),
             )
         }
@@ -314,7 +319,19 @@ internal class PaymentViewModel @Inject constructor(
         if (handoff.opening) return
         setState { copy(handoff = this.handoff?.copy(opening = true, problem = null)) }
         viewModelScope.launch {
-            launcher.open(app).fold(
+            val link = handoff.autofillLink
+            // Mức A: kiểm tra app có trên máy trước, vì trang của VietQR chỉ báo "không mở được" sau vài giây.
+            val installed = if (link == null) {
+                true
+            } else {
+                launcher.installedAppIds(listOf(app)).fold(onSuccess = { app.id in it }, onFailure = { true })
+            }
+            val opening = when {
+                !installed -> AppResult.Success(LaunchResult.NotInstalled)
+                link != null -> launcher.openLink(link)
+                else -> launcher.open(app)
+            }
+            opening.fold(
                 onSuccess = { result ->
                     when (result) {
                         is LaunchResult.Opened -> {

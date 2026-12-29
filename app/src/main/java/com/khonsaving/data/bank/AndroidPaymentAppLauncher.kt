@@ -3,6 +3,7 @@ package com.khonsaving.data.bank
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import com.khonsaving.core.result.AppResult
 import com.khonsaving.core.result.safeCall
 import com.khonsaving.domain.bank.model.PaymentApp
@@ -39,6 +40,19 @@ internal class AndroidPaymentAppLauncher(private val context: Context) : Payment
                 } catch (_: SecurityException) {
                     LaunchResult.Failed
                 }
+            }
+        }
+    }
+
+    override suspend fun openLink(url: String): AppResult<LaunchResult> = safeCall {
+        withContext(Dispatchers.Main.immediate) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                LaunchResult.Opened("link")
+            } catch (_: ActivityNotFoundException) {
+                LaunchResult.Failed
+            } catch (_: SecurityException) {
+                LaunchResult.Failed
             }
         }
     }

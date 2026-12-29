@@ -227,16 +227,26 @@ private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
         title = stringResource(R.string.payment_apps_title),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large).padding(bottom = KhonSpacing.Large),
+            Modifier.fillMaxWidth().padding(bottom = KhonSpacing.Large),
             verticalArrangement = Arrangement.spacedBy(KhonSpacing.Medium),
         ) {
-            KhonText(stringResource(R.string.payment_apps_hint), style = KhonType.BodyM, tone = KhonTextTone.Secondary)
-            if (state.apps.isEmpty()) KhonBanner(stringResource(R.string.payment_apps_none), KhonBannerTone.Info, Modifier.fillMaxWidth())
+            KhonText(
+                stringResource(R.string.payment_apps_hint),
+                modifier = Modifier.padding(horizontal = KhonSpacing.Large),
+                style = KhonType.BodyM,
+                tone = KhonTextTone.Secondary,
+            )
+            if (state.apps.isEmpty()) {
+                KhonBanner(stringResource(R.string.payment_apps_none), KhonBannerTone.Info, Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large))
+            }
             // Danh sách cuộn riêng để nút "Để sau" luôn nằm trong tầm chạm dù bật nhiều app hay chữ lớn.
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(horizontal = KhonSpacing.Large, vertical = KhonSpacing.ExtraSmall),
+            ) {
                 Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        state.apps.forEach { app ->
+                        orderedForSheet(state.apps, state.installedIds).forEach { app ->
                             KhonListRow(
                                 title = app.label,
                                 // Chỉ nói "chưa cài" khi đã đọc được danh sách app trên máy và app đó biết tên gói.
@@ -267,9 +277,24 @@ private fun AppsSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit) {
             KhonButton(
                 label = stringResource(R.string.payment_later),
                 onClick = { onIntent(PaymentIntent.Later) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large),
                 style = KhonButtonStyle.Secondary,
             )
+        }
+    }
+}
+
+/**
+ * App đã cài lên đầu vì chỉ những app này mở được ngay; app chỉ sao chép đứng sau; app chưa cài đứng cuối.
+ * Chưa biết danh sách app đã cài thì giữ nguyên thứ tự. Thứ tự trong từng nhóm giữ như khai báo.
+ */
+internal fun orderedForSheet(apps: List<PaymentApp>, installedIds: Set<String>?): List<PaymentApp> {
+    if (installedIds == null) return apps
+    return apps.sortedBy { app ->
+        when {
+            app.id in installedIds -> 0
+            app.candidatePackages.isEmpty() -> 1
+            else -> 2
         }
     }
 }
@@ -296,28 +321,33 @@ private fun HandoffSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit)
         title = stringResource(R.string.payment_handoff_title),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large).padding(bottom = KhonSpacing.Large),
+            Modifier.fillMaxWidth().padding(bottom = KhonSpacing.Large),
             verticalArrangement = Arrangement.spacedBy(KhonSpacing.Medium),
         ) {
             KhonText(
                 when {
                     handoff.opened -> stringResource(R.string.payment_handoff_opened, appName)
                     handoff.app == null -> stringResource(R.string.payment_handoff_hint_other)
+                    handoff.autofillLink != null -> stringResource(R.string.payment_handoff_hint_autofill, appName)
                     else -> stringResource(R.string.payment_handoff_hint)
                 },
+                modifier = Modifier.padding(horizontal = KhonSpacing.Large),
                 style = KhonType.BodyM,
                 tone = KhonTextTone.Secondary,
             )
             when (handoff.problem) {
                 HandoffProblem.NotInstalled ->
-                    KhonBanner(stringResource(R.string.payment_handoff_not_installed, appName), KhonBannerTone.Warning, Modifier.fillMaxWidth())
+                    KhonBanner(stringResource(R.string.payment_handoff_not_installed, appName), KhonBannerTone.Warning, Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large))
                 HandoffProblem.OpenFailed ->
-                    KhonBanner(stringResource(R.string.payment_handoff_open_failed, appName), KhonBannerTone.Warning, Modifier.fillMaxWidth())
+                    KhonBanner(stringResource(R.string.payment_handoff_open_failed, appName), KhonBannerTone.Warning, Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large))
                 HandoffProblem.CopyFailed ->
-                    KhonBanner(stringResource(R.string.payment_handoff_copy_failed), KhonBannerTone.Warning, Modifier.fillMaxWidth())
+                    KhonBanner(stringResource(R.string.payment_handoff_copy_failed), KhonBannerTone.Warning, Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large))
                 null -> Unit
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(horizontal = KhonSpacing.Large, vertical = KhonSpacing.ExtraSmall),
+            ) {
                 Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 2.dp) {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         handoff.items.forEachIndexed { index, item ->
@@ -338,15 +368,18 @@ private fun HandoffSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit)
             }
             when {
                 handoff.app != null && !handoff.opened -> KhonButton(
-                    label = stringResource(R.string.payment_handoff_open, appName),
+                    label = stringResource(
+                        if (handoff.autofillLink != null) R.string.payment_handoff_open_autofill else R.string.payment_handoff_open,
+                        appName,
+                    ),
                     onClick = { onIntent(PaymentIntent.OpenBankApp) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large),
                     enabled = !handoff.opening,
                 )
                 else -> KhonButton(
                     label = stringResource(if (handoff.opened) R.string.payment_handoff_finish else R.string.payment_handoff_finish_other),
                     onClick = { onIntent(PaymentIntent.FinishHandoff) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large),
                 )
             }
             // App không mở được thì cho đổi app; khoản chờ vẫn nằm yên.
@@ -354,7 +387,7 @@ private fun HandoffSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit)
                 KhonButton(
                     label = stringResource(R.string.payment_handoff_change_app),
                     onClick = { onIntent(PaymentIntent.ChangeApp) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large),
                     style = KhonButtonStyle.Secondary,
                 )
             }

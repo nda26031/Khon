@@ -7,7 +7,7 @@ không ghi những gì mong muốn. Danh mục trong `PaymentAppCatalog` không 
 
 | Mức | Ý nghĩa | Khôn làm gì |
 |---|---|---|
-| A | App trả được điền sẵn | Mở app với thông tin điền sẵn. **Chưa app nào đạt.** |
+| A | App trả được điền sẵn | Mở liên kết `dl.vietqr.io/pay` để app mở với thông tin điền sẵn. **Đã thêm cho 5 app, chưa thử trên máy thật.** |
 | B | Mở app, người dùng tự dán | Sao chép từng mục (do người dùng bấm) rồi mở app qua intent mở app chuẩn |
 | C | Chỉ sao chép, người dùng tự mở app | Sao chép từng mục; không mở app (chưa biết tên gói hoặc người dùng chọn "App khác") |
 
@@ -23,7 +23,7 @@ Mở app thành công chỉ nói rằng người dùng đã rời Khôn, **khôn
 - **Cài trên A23**: `adb shell pm list packages` đối chiếu đúng tên gói.
 - **Mở bằng Khôn**: `AndroidPaymentAppLauncherTest.opensTheRealCatalogBankWhenTheDeviceHasIt` mở app thật bằng chính `AndroidPaymentAppLauncher`
   (test bị bỏ qua nếu máy không có app nào của danh mục).
-- **Điền sẵn đã thử**: chưa thử với app nào.
+- **Điền sẵn đã thử**: chưa thử với app nào. Chủ dự án sẽ tự thử từng app và gửi lại kết quả để điền cột này.
 
 ## Bảng khả năng
 
@@ -56,17 +56,44 @@ SHB `vn.shb.mbanking`, `com.shb.shbmobile`, `vn.shb.mb`, `vn.com.shb.mbanking`; 
 "B" ở các dòng "Chưa thử" nghĩa là Khôn sẽ cố mở app; nếu máy không có hoặc app không mở được thì người dùng thấy đúng lý do và vẫn chép được thông tin.
 Chỉ SeABank có bằng chứng mở thật trên máy thử.
 
-## F09.5: thử điền sẵn (mức A)
+## F09.5: điền sẵn (mức A) qua VietQR
 
-Kết quả: **chưa có app nào đạt mức A; điều kiện nghiệm thu "ít nhất một app mức A" của F09 chưa đạt.**
+Quyết định ngày 28/12/2026 của chủ dự án: dùng `dl.vietqr.io` cho năm app mà VietQR đánh dấu `autofill = 1`.
+**Điều kiện nghiệm thu "ít nhất một app mức A" vẫn chưa đạt cho tới khi chủ dự án thử tay và ghi kết quả vào bảng bên dưới.**
 
-- Android không có API chung để mở app ngân hàng kèm thông tin điền sẵn. Mỗi app tự quyết định có nhận deep link hay không và hầu hết không công bố.
-- Hướng dùng liên kết `dl.vietqr.io`: tìm kiếm ngày 28/12/2026 không thấy tài liệu chính thức về tham số hay hành vi điền sẵn. Ngoài ra mở liên kết qua máy chủ bên thứ ba
-  sẽ gửi số tài khoản và số tiền ra ngoài thiết bị. Khôn không làm điều này; nếu muốn thử thì phải có quyết định riêng của chủ dự án.
-- Tìm kiếm cho thấy ZaloPay có tài liệu liệt kê deep link theo ngân hàng kèm cờ điền sẵn. Chưa đọc được trang đó đầy đủ nên chưa dùng làm bằng chứng; đây là ứng viên để nghiên cứu tiếp.
-- `PaymentApp.autofillVerified` là cờ duy nhất đưa app lên mức A, mặc định `false`; test `noAppIsMarkedAsAutofillUntilItWasTestedOnARealDevice` sẽ đỏ khi có người bật cờ mà chưa cập nhật bằng chứng.
+Nguồn: tài liệu chính thức https://www.vietqr.io/deeplink.md và danh sách https://api.vietqr.io/v2/android-app-deeplinks (tra ngày 28/12/2026).
+Điều này thay cho nhận định trước đó rằng không có tài liệu chính thức.
 
-Để chứng minh mức A cho một app cần máy có app và tài khoản thật: thử deep link của app đó với số tài khoản, số tiền, nội dung rồi ghi lại trường nào được điền, trường nào còn phải nhập.
+| App của Khôn | Mã app VietQR | Gói trong danh mục |
+|---|---|---|
+| MB Bank (`MB`) | `mb` | `com.mbmobile` |
+| BIDV (`BIDV`) | `bidv` | `com.vnpay.bidv` |
+| VietinBank (`CTG`) | `icb` | `com.vietinbank.ipay` |
+| ACB (`ACB`) | `acb` | `mobile.acb.com.vn` |
+| OCB (`OCB`) | `ocb` | `vn.com.ocb.awe` |
+
+Cách hoạt động:
+
+- Khôn mở bằng trình duyệt liên kết `https://dl.vietqr.io/pay?app={mã app}&am={số tiền}&tn={nội dung}&ba={số tài khoản}@{mã ngân hàng}&url=https://www.vietqr.io/deeplink`.
+  `url` là bắt buộc: thiếu thì máy chủ chuyển hướng đi (đã kiểm bằng giá trị mẫu của tài liệu). Khôn chưa có địa chỉ web để quay lại nên dùng đúng giá trị mẫu đó.
+  Khôn không gửi `bn` (tên người nhận) vì tham số này không bắt buộc.
+- Trang `dl.vietqr.io` kiểm tra chống bot rồi mới mở app (với VietinBank là `intent://#Intent;scheme=vietinbankipay;package=com.vietinbank.ipay`).
+  Vì vậy Khôn không gọi thẳng máy chủ đó mà chỉ mở trong trình duyệt của người dùng, và phải có mạng.
+- **Đánh đổi về riêng tư:** số tài khoản, số tiền và nội dung nằm trong URL gửi tới máy chủ của Casso. Bảng "Sao chép để dán" nói rõ điều này trước khi mở.
+- Khôn kiểm tra app có trên máy trước khi mở liên kết, nên app chưa cài không làm thông tin đi ra ngoài.
+- Mã ngân hàng nhận (`ba=...@vcb`) lấy theo BIN từ danh sách công khai của VietQR; BIN lạ thì không có liên kết và app trở về mức B.
+- Các mục chép tay vẫn còn trong bảng làm đường dự phòng nếu app không điền hoặc không mở được.
+- Chỉ năm app trên mới có mã VietQR. Test `onlyTheFiveAppsVietQrMarksAsAutofillCanAutofill` đỏ nếu thêm app mà không kèm nguồn như vậy.
+
+Bảng ghi kết quả thử tay (chủ dự án điền):
+
+| App | Ngày thử | App mở được | Màn app dừng ở | Trường được điền | Ghi chú |
+|---|---|---|---|---|---|
+| MB Bank | | | | | |
+| BIDV | | | | | |
+| VietinBank | | | | | |
+| ACB | | | | | |
+| OCB | | | | | |
 
 ## F09.6: khi mở app thất bại
 

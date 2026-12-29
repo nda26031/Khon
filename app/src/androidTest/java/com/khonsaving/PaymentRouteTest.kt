@@ -98,9 +98,10 @@ class PaymentRouteTest {
         assertTrue(pendingOpens.isEmpty())
         assertEquals(1, runBlocking { (pending.pending.first() as AppResult.Success).value.size })
 
-        compose.onNodeWithText("Mở MB Bank").performClick()
+        compose.onNodeWithText("Mở MB Bank và điền sẵn").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Xem khoản chờ") > 0 }
-        assertEquals(listOf("MB"), launcher.opened)
+        // MB là app điền sẵn nên đi qua liên kết VietQR, không qua intent mở app.
+        assertEquals(1, launcher.openedLinks.size)
         compose.onNodeWithText("Xem khoản chờ").performClick()
         compose.waitUntil(5_000) { pendingOpens.isNotEmpty() }
         assertEquals(listOf("Đã lưu vào khoản chờ."), messages)
@@ -112,8 +113,8 @@ class PaymentRouteTest {
         show(null)
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Chuyển khoản") > 0 }
         compose.onNodeWithText("Chuyển khoản").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Mở MB Bank") > 0 }
-        compose.onNodeWithText("Mở MB Bank").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Mở MB Bank và điền sẵn") > 0 }
+        compose.onNodeWithText("Mở MB Bank và điền sẵn").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Chọn app khác") > 0 }
         compose.onNodeWithText("MB Bank chưa được cài trên máy này", substring = true).assertExists()
         assertTrue(pendingOpens.isEmpty())

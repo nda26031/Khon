@@ -12,12 +12,18 @@ internal class FakeLauncher(var installed: Set<String> = setOf("MB", "BIDV")) : 
     var installedFails = false
     var openResult: AppResult<LaunchResult> = AppResult.Success(LaunchResult.Opened("pkg"))
     val opened = mutableListOf<String>()
+    val openedLinks = mutableListOf<String>()
 
     override suspend fun installedAppIds(apps: List<PaymentApp>): AppResult<Set<String>> =
         if (installedFails) AppResult.Failure(AppError.Storage()) else AppResult.Success(installed.intersect(apps.map { it.id }.toSet()))
 
     override suspend fun open(app: PaymentApp): AppResult<LaunchResult> {
         opened += app.id
+        return openResult
+    }
+
+    override suspend fun openLink(url: String): AppResult<LaunchResult> {
+        openedLinks += url
         return openResult
     }
 }

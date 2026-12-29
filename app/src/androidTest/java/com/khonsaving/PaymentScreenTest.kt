@@ -146,7 +146,7 @@ class PaymentScreenTest {
     fun theAppSheetListsTheEnabledAppsAndMarksTheChosenOne() {
         show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb, bidv, momo)))
         compose.onNodeWithText("Trả bằng app nào?").assertIsDisplayed()
-        compose.onNodeWithText("Danh sách ví dụ, chưa kiểm chứng khả năng từng app.").assertIsDisplayed()
+        compose.onNodeWithText("Khôn lưu khoản chờ trước khi mở app bạn chọn.").assertIsDisplayed()
         compose.onNodeWithText("MB Bank").assertIsDisplayed()
         compose.onNodeWithText("Đang chọn").assertIsDisplayed()
         // Chưa kiểm chứng app nào nên không app nào được hứa là "điền sẵn"; app biết tên gói là mức B.
@@ -160,9 +160,9 @@ class PaymentScreenTest {
 
     @Test
     fun aVerifiedAppShowsAutofillAndTheListScrollsSoLaterStaysReachable() {
-        val many = (1..14).map { mb.copy(id = "APP$it", label = "Ngân hàng $it") }
-        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb.copy(autofillVerified = true)) + many, selectedAppId = "MB"))
-        compose.onNodeWithText("Điền sẵn thông tin").assertIsDisplayed()
+        val many = (1..14).map { mb.copy(id = "APP$it", label = "Ngân hàng $it", vietQrAppId = null) }
+        show(base.copy(sheet = PaymentSheet.Apps, apps = listOf(mb.copy(vietQrAppId = "mb")) + many, selectedAppId = "MB"))
+        compose.onNodeWithText("Điền sẵn qua VietQR").assertIsDisplayed()
         compose.onAllNodesWithText("Mở app, bạn tự dán").onFirst().assertIsDisplayed()
         // Nhiều app thì nút "Để sau" vẫn hiện, không bị đẩy ra ngoài vùng chạm.
         compose.onNodeWithText("Để sau, giữ khoản chờ").assertIsDisplayed().performClick()

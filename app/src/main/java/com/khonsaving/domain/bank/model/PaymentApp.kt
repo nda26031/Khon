@@ -13,8 +13,11 @@ internal data class PaymentApp(
      * Dùng để nhận biết app đã cài và mở app; rỗng nghĩa là chưa biết gói nào đáng tin.
      */
     val packages: List<String> = emptyList(),
-    /** Chỉ True sau khi đã thử điền sẵn thành công trên app thật (mức A); hiện chưa app nào đạt. */
-    val autofillVerified: Boolean = false,
+    /**
+     * Mã app theo VietQR (cột "Mã app" của vietqr.io/deeplink), chỉ có ở app mà VietQR đánh dấu `autofill = 1`.
+     * Có mã này thì Khôn mở app qua `dl.vietqr.io` để điền sẵn; chủ dự án sẽ tự thử từng app trên máy thật.
+     */
+    val vietQrAppId: String? = null,
     /** Chỉ có ở app người dùng thêm từ máy; mục trong danh mục có sẵn thì rỗng. */
     val packageName: String? = null,
 ) {
@@ -23,16 +26,16 @@ internal data class PaymentApp(
     /** Các gói có thể mở: app người dùng thêm có đúng một gói đã biết, app trong danh mục dùng gói ứng viên. */
     val candidatePackages: List<String> get() = packageName?.let(::listOf) ?: packages
 
-    /** Mức hỗ trợ theo URD: A điền sẵn (đã kiểm chứng), B mở app rồi tự dán, C chỉ sao chép. */
+    /** Mức hỗ trợ theo URD: A điền sẵn qua VietQR, B mở app rồi tự dán, C chỉ sao chép. */
     val handoff: HandoffSupport
         get() = when {
-            autofillVerified -> HandoffSupport.Autofill
+            vietQrAppId != null && candidatePackages.isNotEmpty() -> HandoffSupport.Autofill
             candidatePackages.isNotEmpty() -> HandoffSupport.OpenAndCopy
             else -> HandoffSupport.CopyOnly
         }
 
-    /** True khi chưa có bằng chứng app điền sẵn được; app chỉ được mở. */
-    val openAppOnly: Boolean get() = !autofillVerified
+    /** True khi app không được điền sẵn; app chỉ được mở. */
+    val openAppOnly: Boolean get() = handoff != HandoffSupport.Autofill
 
     companion object {
         fun custom(packageName: String, label: String): PaymentApp {
@@ -61,7 +64,7 @@ internal data class PaymentApp(
 
 /** Mức hỗ trợ bàn giao thông tin thanh toán sang app, theo ba mức A, B, C của URD. */
 internal enum class HandoffSupport {
-    /** Mức A: app tự điền số tài khoản, số tiền và nội dung; chỉ gán sau khi thử thật. */
+    /** Mức A: app tự điền số tài khoản, số tiền và nội dung khi mở qua liên kết của VietQR. */
     Autofill,
 
     /** Mức B: Khôn mở app, người dùng dán từng mục đã sao chép. */

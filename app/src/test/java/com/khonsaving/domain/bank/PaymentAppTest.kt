@@ -20,30 +20,34 @@ class PaymentAppTest {
     }
 
     @Test
-    fun noAppIsMarkedAsAutofillUntilItWasTestedOnARealDevice() {
-        // URD: không gắn nhãn "điền sẵn" cho app chưa thử. Khi có app đạt mức A, test này phải sửa kèm bằng chứng.
-        assertTrue(PaymentAppCatalog.apps.none { it.autofillVerified })
-        assertTrue(PaymentAppCatalog.apps.none { it.handoff == HandoffSupport.Autofill })
-        assertTrue(PaymentAppCatalog.apps.all { it.openAppOnly })
+    fun onlyTheFiveAppsVietQrMarksAsAutofillCanAutofill() {
+        // Theo vietqr.io/deeplink (autofill = 1, tra ngày 28/12/2026). Thêm app vào đây phải kèm nguồn như vậy.
+        val autofill = PaymentAppCatalog.apps.filter { it.handoff == HandoffSupport.Autofill }
+        assertEquals(mapOf("MB" to "mb", "BIDV" to "bidv", "CTG" to "icb", "ACB" to "acb", "OCB" to "ocb"), autofill.associate { it.id to it.vietQrAppId })
+        assertTrue(autofill.none { it.openAppOnly })
+        assertTrue(PaymentAppCatalog.apps.filter { it !in autofill }.all { it.openAppOnly && it.vietQrAppId == null })
     }
 
     @Test
     fun appsThatCanAutofillComeFirstAndEveryoneElseKeepsTheDeclaredOrder() {
         val sorted = listOf(
             PaymentApp("A", "A", "A"),
-            PaymentApp("B", "B", "B", autofillVerified = true),
+            PaymentApp("B", "B", "B", packages = listOf("b.c"), vietQrAppId = "b"),
             PaymentApp("C", "C", "C"),
         ).sortedBy { it.openAppOnly }
         assertEquals(listOf("B", "A", "C"), sorted.map { it.id })
-        // Chưa app nào đạt mức A nên danh mục giữ nguyên thứ tự khai báo.
-        assertEquals(listOf("MB", "BIDV", "VCB", "CTG", "MOMO"), PaymentAppCatalog.apps.take(5).map { it.id })
+        // Năm app điền sẵn lên đầu theo thứ tự khai báo, sau đó là phần còn lại.
+        assertEquals(listOf("MB", "BIDV", "CTG", "ACB", "OCB", "VCB", "MOMO"), PaymentAppCatalog.apps.take(7).map { it.id })
     }
 
     @Test
     fun theHandoffLevelFollowsWhatWeKnowAboutTheApp() {
-        assertEquals(HandoffSupport.OpenAndCopy, PaymentAppCatalog.find("MB")!!.handoff)
+        assertEquals(HandoffSupport.Autofill, PaymentAppCatalog.find("MB")!!.handoff)
+        assertEquals(HandoffSupport.OpenAndCopy, PaymentAppCatalog.find("VCB")!!.handoff)
+        // Có mã VietQR mà không biết gói nào để mở thì không thể gọi là điền sẵn.
+        assertEquals(HandoffSupport.CopyOnly, PaymentApp("A", "A", "A", vietQrAppId = "a").handoff)
         assertEquals(HandoffSupport.CopyOnly, PaymentAppCatalog.find("STB")!!.handoff)
-        assertEquals(HandoffSupport.Autofill, PaymentApp("A", "A", "A", packages = listOf("a.b"), autofillVerified = true).handoff)
+        assertEquals(HandoffSupport.Autofill, PaymentApp("A", "A", "A", packages = listOf("a.b"), vietQrAppId = "a").handoff)
         assertEquals(HandoffSupport.OpenAndCopy, PaymentApp.custom("com.example.pay", "Ví").handoff)
     }
 

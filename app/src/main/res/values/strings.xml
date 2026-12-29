@@ -371,15 +371,16 @@
     <string name="payment_pick_app">Chọn</string>
     <string name="payment_app_chip">%1$s ▾</string>
     <string name="payment_apps_title">Trả bằng app nào?</string>
-    <string name="payment_apps_hint">Danh sách ví dụ, chưa kiểm chứng khả năng từng app.</string>
+    <string name="payment_apps_hint">Khôn lưu khoản chờ trước khi mở app bạn chọn.</string>
     <string name="payment_apps_none">Bạn chưa chọn ngân hàng nào ở Cài đặt. Bạn vẫn có thể dùng App khác hoặc để sau.</string>
     <string name="payment_app_selected">Đang chọn</string>
-    <string name="payment_app_autofill">Điền sẵn thông tin</string>
+    <string name="payment_app_autofill">Điền sẵn qua VietQR</string>
     <string name="payment_app_not_installed">Chưa cài trên máy này</string>
     <string name="payment_app_open_and_copy">Mở app, bạn tự dán</string>
     <string name="payment_app_copy_only">Chỉ sao chép, bạn tự mở app</string>
     <string name="payment_handoff_title">Sao chép để dán</string>
     <string name="payment_handoff_hint">Chép từng mục, dán trong app ngân hàng rồi quay lại Khôn.</string>
+    <string name="payment_handoff_hint_autofill">Khôn mở %1$s qua VietQR để điền sẵn. Số tài khoản, số tiền và nội dung đi qua dl.vietqr.io rồi mới vào app. Cần mạng; nếu app không điền, bạn vẫn chép được từng mục bên dưới.</string>
     <string name="payment_handoff_hint_other">Chép từng mục, tự mở app ngân hàng của bạn rồi dán vào.</string>
     <string name="payment_handoff_opened">Đã mở %1$s. Dán từng mục rồi quay lại Khôn; Khôn chưa biết tiền đã chuyển hay chưa.</string>
     <string name="payment_handoff_field_bank">Ngân hàng nhận</string>
@@ -389,6 +390,7 @@
     <string name="payment_handoff_copy">Chép</string>
     <string name="payment_handoff_copied">Đã chép</string>
     <string name="payment_handoff_open">Mở %1$s</string>
+    <string name="payment_handoff_open_autofill">Mở %1$s và điền sẵn</string>
     <string name="payment_handoff_finish">Xem khoản chờ</string>
     <string name="payment_handoff_finish_other">Xong, giữ ở Khoản chờ</string>
     <string name="payment_handoff_change_app">Chọn app khác</string>

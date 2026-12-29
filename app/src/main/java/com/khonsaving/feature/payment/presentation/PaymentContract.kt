@@ -58,6 +58,11 @@ internal data class HandoffState(
     val problem: HandoffProblem? = null,
     /** ID này đã có khoản chờ từ trước nên số liệu ở danh sách chờ là bản đã lưu lần đầu. */
     val alreadyWaiting: Boolean = false,
+    /**
+     * Liên kết `dl.vietqr.io` điền sẵn cho app đã chọn; `null` khi app chỉ mở được (mức B/C). Chứa số tài khoản nên chỉ
+     * nằm trong bộ nhớ như [items] và biến mất cùng bảng này.
+     */
+    val autofillLink: String? = null,
 )
 
 internal data class PaymentState(

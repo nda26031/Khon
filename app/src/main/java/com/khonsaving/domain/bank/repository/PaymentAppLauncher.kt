@@ -24,4 +24,7 @@ internal interface PaymentAppLauncher {
     suspend fun installedAppIds(apps: List<PaymentApp>): AppResult<Set<String>>
 
     suspend fun open(app: PaymentApp): AppResult<LaunchResult>
+
+    /** Mở một liên kết web bằng trình duyệt (dùng cho liên kết điền sẵn của VietQR); không phải bằng chứng tiền đã chuyển. */
+    suspend fun openLink(url: String): AppResult<LaunchResult>
 }
