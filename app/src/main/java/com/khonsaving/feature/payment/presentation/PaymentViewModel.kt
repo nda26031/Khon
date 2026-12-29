@@ -425,6 +425,8 @@ internal class PaymentViewModel @Inject constructor(
     private fun finishHandoff() {
         val handoff = state.value.handoff ?: return
         session.close(id)
+        // Người dùng chọn xem Khoản chờ nghĩa là "để sau": đừng hỏi "Bạn đã trả chưa?" ở lần quay lại tiếp theo.
+        handoffTracker.clear(id)
         emit(PaymentEffect.Saved(handoff.alreadyWaiting))
         setState { copy(handoff = null, sheet = PaymentSheet.None) }
     }

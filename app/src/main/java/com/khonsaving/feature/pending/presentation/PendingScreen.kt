@@ -355,18 +355,28 @@ private fun EditContent(edit: PendingEditState, state: PendingState, onIntent: (
 @Composable
 private fun PendingCancelDialog(state: PendingState, onIntent: (PendingIntent) -> Unit) {
     if (state.toCancel == null) return
-    Dialog(onDismissRequest = { onIntent(PendingIntent.DismissCancel) }) {
+    CancelPendingDialog(
+        busy = state.busy,
+        onConfirm = { onIntent(PendingIntent.ConfirmCancel) },
+        onDismiss = { onIntent(PendingIntent.DismissCancel) },
+    )
+}
+
+/** Hộp thoại xác nhận huỷ dùng chung cho danh sách Khoản chờ và màn "Bạn đã trả chưa?". */
+@Composable
+internal fun CancelPendingDialog(busy: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
         Surface(color = LocalKhonColors.current.surface, shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KhonText(stringResource(R.string.pending_cancel_title), style = KhonType.TitleM)
                 KhonText(stringResource(R.string.pending_cancel_body), tone = KhonTextTone.Secondary, style = KhonType.BodyM)
                 KhonButton(
-                    stringResource(R.string.pending_cancel_confirm), { onIntent(PendingIntent.ConfirmCancel) },
-                    Modifier.fillMaxWidth(), style = KhonButtonStyle.Danger, enabled = !state.busy,
+                    stringResource(R.string.pending_cancel_confirm), onConfirm,
+                    Modifier.fillMaxWidth(), style = KhonButtonStyle.Danger, enabled = !busy,
                 )
                 KhonButton(
-                    stringResource(R.string.pending_cancel_keep), { onIntent(PendingIntent.DismissCancel) },
-                    Modifier.fillMaxWidth(), style = KhonButtonStyle.Outline, enabled = !state.busy,
+                    stringResource(R.string.pending_cancel_keep), onDismiss,
+                    Modifier.fillMaxWidth(), style = KhonButtonStyle.Outline, enabled = !busy,
                 )
             }
         }

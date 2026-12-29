@@ -361,6 +361,11 @@
     <string name="scan_choose_title">Ảnh có nhiều mã QR</string>
     <string name="scan_choose_body">Chọn mã bạn muốn dùng. Khôn không tự chọn thay bạn để tránh chuyển nhầm người nhận.</string>
     <string name="payment_title">Thanh toán QR</string>
+    <string name="payment_return_title">Bạn đã trả chưa?</string>
+    <string name="payment_return_tag">Khoản chờ · chưa tính vào sổ</string>
+    <string name="payment_return_banner">Khôn không biết ngân hàng đã chuyển tiền hay chưa. Chỉ ghi khi bạn xác nhận.</string>
+    <string name="payment_return_via_app">Đã mở %1$s</string>
+    <string name="payment_return_via_link">Liên kết VietQR · %1$s</string>
     <string name="payment_time">Thời gian</string>
     <string name="payment_recipient_label">Người nhận · tên chưa xác minh</string>
     <string name="payment_recipient_no_name">Mã không có tên người nhận</string>
