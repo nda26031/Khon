@@ -117,3 +117,12 @@ Khi mở app thành công, `PaymentHandoffTracker.begin` ghi `PaymentHandoff(pen
 F10 đọc `PaymentHandoffTracker.current` khi người dùng quay lại, hỏi "Đã trả chưa?" rồi mới xác nhận, huỷ hoặc để sau; xong thì gọi `clear(pendingId)`.
 Trạng thái nằm trong bộ nhớ; nếu tiến trình bị huỷ thì khoản vẫn ở Khoản chờ để xác nhận sau.
 Số tài khoản chỉ nằm trong `QrPaymentSession` (bộ nhớ) và bị xoá khi người dùng xong bàn giao hoặc đóng màn.
+
+## Màn kiểm thử ngân hàng trên Debug
+
+- Trong worktree này, chạy `.\gradlew.bat -PbankLab=true :app:assembleDebug`, sau đó cài `adb install -r app/build/outputs/apk/debug/app-debug.apk`. Bản độc lập dùng `com.khonsaving.banklab` và chỉ bật biểu tượng **Khôn • Test ngân hàng**. Cài lại với cùng mã và khóa ký để giữ kết quả.
+- Debug thông thường có thêm biểu tượng kiểm thử cùng gói với Khôn. Release không chứa màn này. Không cài Debug thông thường đè lên bản F10 nếu muốn thử độc lập.
+- **Kiểm tra lại** chỉ đọc danh mục F09 và các phiên bản tìm thấy trên máy. Không mở hàng loạt. Với gói chưa biết, nút Google Play tìm theo tên, cần tự đối chiếu nhà phát hành. Khi quay lại màn này, danh sách tự cập nhật.
+- Chọn một app, **Mở trực tiếp**, quay lại và ghi nhận nếu đến đúng app. **Thử VietQR** chỉ xuất hiện khi thấy app đã cấu hình mã VietQR. Xác nhận trước khi gửi mẫu giả qua dl.vietqr.io. Không dùng dữ liệu thật, không xác nhận giao dịch. Mẫu giả có thể bị từ chối dù chuyển hướng đúng.
+- Đánh giá mở trực tiếp và chuyển hướng riêng. Mở trình duyệt chưa đủ để đánh dấu chuyển hướng đạt. Chỉ khi chuyển hướng đạt mới đánh giá ngân hàng nhận, tài khoản, số tiền và nội dung. Nếu dừng ở đăng nhập, giữ **Chưa thử** cho trường chưa quan sát. Đổi kết quả chuyển hướng sang lỗi hoặc chưa thử sẽ xoá kết quả các trường phụ thuộc.
+- Kết quả lưu riêng trên thiết bị theo ứng dụng, gói, phiên bản, mã VietQR và Android API. Không cập nhật mức hỗ trợ Production hay sổ chi tiêu. **Xuất CSV** lưu toàn bộ danh mục hiện tại qua bộ chọn tệp, gồm cả phiên bản và kết quả. `Unknown` là chưa xác định, `N/A` là không áp dụng. Tệp chứa thông tin app đã cài, nên kiểm tra trước khi chia sẻ.

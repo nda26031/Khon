@@ -27,6 +27,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Cài công cụ độc lập trên máy thử mà không thay bản Khôn đang phát triển.
+            val standalone = providers.gradleProperty("bankLab").orNull == "true"
+            if (standalone) applicationIdSuffix = ".banklab"
+            manifestPlaceholders["showMainApp"] = (!standalone).toString()
+        }
         release {
             optimization {
                 enable = true
