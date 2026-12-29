@@ -49,9 +49,14 @@ Mở app thành công chỉ nói rằng người dùng đã rời Khôn, **khôn
 | SSB | SeABank | `vn.com.seabank.mb1` | SeAMobile | **Có** | **Đã mở được** (28/12/2026) | Chưa thử | B |
 | LPB | LPBank | chưa tìm được | — | Không | — | — | C |
 | AGR | Agribank | `com.vnpay.Agribank3g` | Agribank Plus | Không | Chưa thử | Chưa thử | B |
+| PGB | PGBank | chưa tìm được | — | Không | — | — | C |
+| VAB | VietABank | chưa tìm được | — | Không | — | — | C |
+| TIMO | Timo | chưa tìm được | — | Không | — | — | C |
+| CAKE | CAKE by VPBank | chưa tìm được | — | Không | — | — | C |
 
 Gói đã thử mà Google Play trả 404: Sacombank `com.sacombank.mbanking`, `com.sacombank.mobilebanking`, `com.vnpay.sacombank`;
-SHB `vn.shb.mbanking`, `com.shb.shbmobile`, `vn.shb.mb`, `vn.com.shb.mbanking`; LPBank `vn.com.lpb.lienviet24h`, `vn.lpb.lienviet24h`, `com.lpb.lienviet24h`.
+SHB `vn.shb.mbanking`, `com.shb.shbmobile`, `vn.shb.mb`, `vn.com.shb.mbanking`; LPBank `vn.com.lpb.lienviet24h`, `vn.lpb.lienviet24h`, `com.lpb.lienviet24h`;
+PGBank `com.pgbank.pgbankmobile`, `vn.pgbank.mobile`; VietABank `com.vab.vietabank`, `vn.vietabank.mobile`; Timo `com.timo.timo`, `io.timo.mobile`, `vn.timo.mobile`; CAKE `com.cake.vpbank`, `com.vnpay.cake`, `vn.cake.app` (thử ngày 29/12/2026).
 
 "B" ở các dòng "Chưa thử" nghĩa là Khôn sẽ cố mở app; nếu máy không có hoặc app không mở được thì người dùng thấy đúng lý do và vẫn chép được thông tin.
 Chỉ SeABank có bằng chứng mở thật trên máy thử.

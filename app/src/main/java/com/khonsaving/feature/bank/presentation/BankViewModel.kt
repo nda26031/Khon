@@ -5,6 +5,7 @@ import com.khonsaving.core.presentation.mvi.MviViewModel
 import com.khonsaving.core.result.fold
 import com.khonsaving.domain.bank.model.PaymentApp
 import com.khonsaving.domain.bank.model.PaymentAppSettings
+import com.khonsaving.domain.bank.repository.PaymentAppLauncher
 import com.khonsaving.domain.bank.repository.InstalledAppsProvider
 import com.khonsaving.domain.bank.repository.PaymentAppRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 internal class BankViewModel @Inject constructor(
     private val repository: PaymentAppRepository,
     private val installedApps: InstalledAppsProvider,
+    private val launcher: PaymentAppLauncher,
 ) : MviViewModel<BankState, BankIntent, BankEffect>(BankState()) {
     init {
         load()
@@ -25,8 +27,11 @@ internal class BankViewModel @Inject constructor(
         // Đang lưu thì khoá mọi thao tác đổi lựa chọn, để bản đã lưu khớp đúng với bản đang hiển thị.
         if (state.value.saving && intent.editsSelection()) return
         when (intent) {
-            is BankIntent.Toggle -> setState {
-                copy(selection = selection.toggled(intent.id, intent.on, order))
+            is BankIntent.Toggle -> {
+                val app = state.value.apps.find { it.id == intent.id }
+                // App chưa cài không bật được; tắt thì luôn được (app đã bật rồi gỡ khỏi máy vẫn tắt được).
+                if (app != null && intent.on && !state.value.canEnable(app)) return
+                setState { copy(selection = selection.toggled(intent.id, intent.on, order)) }
             }
             is BankIntent.MakeDefault -> setState { copy(selection = selection.withDefault(intent.id)) }
             is BankIntent.ChangeQuery -> setState { copy(query = intent.query) }
@@ -37,10 +42,23 @@ internal class BankViewModel @Inject constructor(
             is BankIntent.PickInstalled -> pick(intent.app.packageName, intent.app.label)
             BankIntent.Save -> save()
             BankIntent.Retry -> load()
+            BankIntent.RefreshInstalled -> refreshInstalled()
+        }
+    }
+
+    private fun refreshInstalled() {
+        val apps = state.value.apps
+        viewModelScope.launch {
+            launcher.installedAppIds(apps).fold(
+                onSuccess = { ids -> setState { copy(installedIds = ids) } },
+                // Không đọc được thì coi như chưa biết, không chặn người dùng bật app.
+                onFailure = { setState { copy(installedIds = null) } },
+            )
         }
     }
 
     private fun load() {
+        refreshInstalled()
         setState { copy(loading = true, loadError = null) }
         viewModelScope.launch {
             // Chỉ lấy lần đầu làm bản nháp; các lần đổi sau trong cơ sở dữ liệu không được ghi đè lựa chọn đang sửa.

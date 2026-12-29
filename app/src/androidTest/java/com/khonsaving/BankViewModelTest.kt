@@ -21,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,13 +49,16 @@ class BankViewModelTest {
 
     private val storage = AppError.Storage(RuntimeException("disk"))
 
+    /** MB, BIDV và Vietcombank có sẵn trên máy; VietinBank, ACB... thì không. */
+    private val launcher = FakeLauncher(installed = setOf("MB", "BIDV", "VCB"))
+
     private suspend fun BankViewModel.await(predicate: (BankState) -> Boolean): BankState =
         withTimeout(5_000) { state.first(predicate) }
 
     @Test
     fun loadsTheSavedSelectionAsTheDraft() = runBlocking {
         val saved = PaymentAppSettings(selection = PaymentSelection(setOf("MB", "BIDV"), "BIDV"))
-        val model = BankViewModel(FakeRepository(AppResult.Success(saved)), FakeInstalled())
+        val model = BankViewModel(FakeRepository(AppResult.Success(saved)), FakeInstalled(), launcher)
 
         val state = model.await { !it.loading }
 
@@ -66,7 +70,7 @@ class BankViewModelTest {
     @Test
     fun aReadFailureShowsAnErrorAndRetryRecovers() = runBlocking {
         val repository = FakeRepository(AppResult.Failure(storage))
-        val model = BankViewModel(repository, FakeInstalled())
+        val model = BankViewModel(repository, FakeInstalled(), launcher)
         assertEquals(storage, model.await { !it.loading }.loadError)
 
         repository.stored = AppResult.Success(PaymentAppSettings(selection = PaymentSelection(setOf("MB"), "MB")))
@@ -79,7 +83,7 @@ class BankViewModelTest {
     @Test
     fun editsStayInTheDraftUntilSave() = runBlocking {
         val repository = FakeRepository()
-        val model = BankViewModel(repository, FakeInstalled())
+        val model = BankViewModel(repository, FakeInstalled(), launcher)
         model.await { !it.loading }
 
         model.onIntent(BankIntent.Toggle("MB", true))
@@ -95,7 +99,7 @@ class BankViewModelTest {
     @Test
     fun saveSendsTheDraftAndSignalsSaved() = runBlocking {
         val repository = FakeRepository()
-        val model = BankViewModel(repository, FakeInstalled())
+        val model = BankViewModel(repository, FakeInstalled(), launcher)
         model.await { !it.loading }
         model.onIntent(BankIntent.Toggle("VCB", true))
 
@@ -110,7 +114,7 @@ class BankViewModelTest {
     @Test
     fun aSaveFailureIsReportedAndTheDraftIsKept() = runBlocking {
         val repository = FakeRepository(saveResult = AppResult.Failure(storage))
-        val model = BankViewModel(repository, FakeInstalled())
+        val model = BankViewModel(repository, FakeInstalled(), launcher)
         model.await { !it.loading }
         model.onIntent(BankIntent.Toggle("VCB", true))
 
@@ -124,7 +128,7 @@ class BankViewModelTest {
     @Test
     fun saveDoesNothingWhileTheSavedSelectionCouldNotBeRead() = runBlocking {
         val repository = FakeRepository(AppResult.Failure(storage))
-        val model = BankViewModel(repository, FakeInstalled())
+        val model = BankViewModel(repository, FakeInstalled(), launcher)
         model.await { !it.loading }
 
         model.onIntent(BankIntent.Save)
@@ -135,9 +139,64 @@ class BankViewModelTest {
     }
 
     @Test
+    fun anAppThatIsNotInstalledCannotBeTurnedOnButAnInstalledOneCan() = runBlocking {
+        val model = BankViewModel(FakeRepository(), FakeInstalled(), launcher)
+        model.await { !it.loading && it.installedIds != null }
+
+        model.onIntent(BankIntent.Toggle("CTG", true))
+        assertEquals(emptySet<String>(), model.state.value.selection.enabled)
+
+        model.onIntent(BankIntent.Toggle("MB", true))
+        assertEquals(setOf("MB"), model.state.value.selection.enabled)
+    }
+
+    @Test
+    fun anAppRemovedFromThePhoneCanStillBeTurnedOff() = runBlocking {
+        val saved = PaymentAppSettings(selection = PaymentSelection(setOf("CTG", "MB"), "MB"))
+        val model = BankViewModel(FakeRepository(AppResult.Success(saved)), FakeInstalled(), launcher)
+        val state = model.await { !it.loading && it.installedIds != null }
+        // VietinBank đang bật nhưng không còn trên máy: vẫn hiện bật và không bị tự tắt.
+        assertTrue(state.selection.isEnabled("CTG"))
+        assertFalse(state.canEnable(state.apps.first { it.id == "CTG" }))
+
+        model.onIntent(BankIntent.Toggle("CTG", false))
+        assertEquals(setOf("MB"), model.state.value.selection.enabled)
+    }
+
+    @Test
+    fun appsWithoutAKnownPackageAndUnknownInstallStateAreNeverBlocked() = runBlocking {
+        val model = BankViewModel(FakeRepository(), FakeInstalled(), launcher)
+        model.await { !it.loading && it.installedIds != null }
+        // Sacombank chưa có tên gói nên không dò được: vẫn cho bật để người dùng dùng chế độ chỉ sao chép.
+        model.onIntent(BankIntent.Toggle("STB", true))
+        assertEquals(setOf("STB"), model.state.value.selection.enabled)
+
+        // Đọc danh sách app đã cài thất bại thì không chặn ai.
+        launcher.installedFails = true
+        val unknown = BankViewModel(FakeRepository(), FakeInstalled(), launcher)
+        unknown.await { !it.loading }
+        unknown.onIntent(BankIntent.Toggle("CTG", true))
+        assertNull(unknown.state.value.installedIds)
+        assertEquals(setOf("CTG"), unknown.state.value.selection.enabled)
+    }
+
+    @Test
+    fun refreshingReadsTheInstalledAppsAgain() = runBlocking {
+        val model = BankViewModel(FakeRepository(), FakeInstalled(), launcher)
+        model.await { !it.loading && it.installedIds != null }
+        assertFalse(model.state.value.installedIds!!.contains("CTG"))
+
+        launcher.installed = launcher.installed + "CTG"
+        model.onIntent(BankIntent.RefreshInstalled)
+        model.await { "CTG" in it.installedIds.orEmpty() }
+        model.onIntent(BankIntent.Toggle("CTG", true))
+        assertEquals(setOf("CTG"), model.state.value.selection.enabled)
+    }
+
+    @Test
     fun pickingAnInstalledAppAddsItEnabledAndClosesThePicker() = runBlocking {
         val installed = listOf(InstalledApp("com.example.pay", "Ví Mẫu"), InstalledApp("com.example.other", "Khác"))
-        val model = BankViewModel(FakeRepository(), FakeInstalled(AppResult.Success(installed)))
+        val model = BankViewModel(FakeRepository(), FakeInstalled(AppResult.Success(installed)), launcher)
         model.await { !it.loading }
 
         model.onIntent(BankIntent.OpenPicker)
@@ -156,7 +215,7 @@ class BankViewModelTest {
     @Test
     fun pickingTheSameAppTwiceDoesNotAddItTwice() = runBlocking {
         val app = InstalledApp("com.example.pay", "Ví Mẫu")
-        val model = BankViewModel(FakeRepository(), FakeInstalled(AppResult.Success(listOf(app))))
+        val model = BankViewModel(FakeRepository(), FakeInstalled(AppResult.Success(listOf(app))), launcher)
         model.await { !it.loading }
 
         model.onIntent(BankIntent.PickInstalled(app))
@@ -170,7 +229,7 @@ class BankViewModelTest {
 
     @Test
     fun aPickerFailureShowsAnErrorInsideThePicker() = runBlocking {
-        val model = BankViewModel(FakeRepository(), FakeInstalled(AppResult.Failure(storage)))
+        val model = BankViewModel(FakeRepository(), FakeInstalled(AppResult.Failure(storage)), launcher)
         model.await { !it.loading }
 
         model.onIntent(BankIntent.OpenPicker)
@@ -181,7 +240,7 @@ class BankViewModelTest {
 
     @Test
     fun searchIgnoresCaseAndDiacriticsAndMatchesInitials() = runBlocking {
-        val model = BankViewModel(FakeRepository(), FakeInstalled())
+        val model = BankViewModel(FakeRepository(), FakeInstalled(), launcher)
         model.await { !it.loading }
 
         model.onIntent(BankIntent.ChangeQuery("VIETIN"))
@@ -203,7 +262,7 @@ class BankViewModelTest {
 
     @Test
     fun customAppsAreSearchableToo() = runBlocking {
-        val model = BankViewModel(FakeRepository(), FakeInstalled())
+        val model = BankViewModel(FakeRepository(), FakeInstalled(), launcher)
         model.await { !it.loading }
         model.onIntent(BankIntent.PickInstalled(InstalledApp("com.example.pay", "Ví Mẫu")))
 
@@ -225,7 +284,7 @@ class BankViewModelTest {
                 return AppResult.Success(Unit)
             }
         }
-        val model = BankViewModel(slow, FakeInstalled())
+        val model = BankViewModel(slow, FakeInstalled(), launcher)
         model.await { !it.loading }
         model.onIntent(BankIntent.Toggle("VCB", true))
 

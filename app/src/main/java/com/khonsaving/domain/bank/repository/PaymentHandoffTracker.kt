@@ -10,7 +10,11 @@ internal data class PaymentHandoff(
     val pendingId: String,
     val appId: String,
     val openedAtMillis: Long,
+    /** Cách rời Khôn: mở thẳng app, hay chỉ giao liên kết VietQR cho trình duyệt (chưa chắc app đã mở). */
+    val via: HandoffVia = HandoffVia.App,
 )
+
+internal enum class HandoffVia { App, Link }
 
 /**
  * Cầu nối sang F10 (trở lại sau thanh toán). Việc mở app thành công chỉ nói rằng người dùng đã rời Khôn,

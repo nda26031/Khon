@@ -62,7 +62,7 @@ class PaymentAppTest {
     @Test
     fun banksWithoutAReliablePackageAreCopyOnlyInsteadOfGuessing() {
         val copyOnly = PaymentAppCatalog.apps.filter { it.handoff == HandoffSupport.CopyOnly }.map { it.id }.toSet()
-        assertEquals(setOf("STB", "SHB", "LPB"), copyOnly)
+        assertEquals(setOf("STB", "SHB", "LPB", "PGB", "VAB", "TIMO", "CAKE"), copyOnly)
     }
 
     @Test

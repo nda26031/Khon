@@ -28,6 +28,9 @@ class OnboardingFlowTest {
     @get:Rule(order = 0)
     val onboarding = OnboardingRule(completed = false)
 
+    @get:Rule(order = 0)
+    val installed = AllAppsInstalledRule()
+
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 

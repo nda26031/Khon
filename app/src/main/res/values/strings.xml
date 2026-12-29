@@ -371,6 +371,10 @@
     <string name="payment_pick_app">Chọn</string>
     <string name="payment_app_chip">%1$s ▾</string>
     <string name="payment_apps_title">Trả bằng app nào?</string>
+    <string name="bank_status_autofill">Autofill</string>
+    <string name="bank_status_autofill_missing">Autofill, chưa cài app</string>
+    <string name="bank_status_open_only_missing">Chỉ mở app, chưa cài app</string>
+    <string name="bank_status_copy_only">Chỉ sao chép</string>
     <string name="payment_apps_hint">Khôn lưu khoản chờ trước khi mở app bạn chọn.</string>
     <string name="payment_apps_none">Bạn chưa chọn ngân hàng nào ở Cài đặt. Bạn vẫn có thể dùng App khác hoặc để sau.</string>
     <string name="payment_app_selected">Đang chọn</string>
@@ -390,6 +394,13 @@
     <string name="payment_handoff_copy">Chép</string>
     <string name="payment_handoff_copied">Đã chép</string>
     <string name="payment_handoff_open">Mở %1$s</string>
+    <string name="payment_handoff_open_direct">Chỉ mở app %1$s</string>
+    <string name="payment_handoff_link_sent">Đã mở liên kết VietQR. Nếu ngân hàng không mở, bạn có thể sao chép thông tin và mở ứng dụng trực tiếp.</string>
+    <string name="payment_conflict_title">Khoản chờ đã thay đổi</string>
+    <string name="payment_conflict_body">Số tiền đã lưu là %1$s. Số tiền bạn vừa nhập là %2$s.\nBạn muốn dùng số tiền nào?</string>
+    <string name="payment_conflict_saved_none">chưa có</string>
+    <string name="payment_conflict_keep">Giữ khoản cũ</string>
+    <string name="payment_conflict_update">Cập nhật khoản chờ</string>
     <string name="payment_handoff_open_autofill">Mở %1$s và điền sẵn</string>
     <string name="payment_handoff_finish">Xem khoản chờ</string>
     <string name="payment_handoff_finish_other">Xong, giữ ở Khoản chờ</string>

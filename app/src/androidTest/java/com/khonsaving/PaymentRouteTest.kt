@@ -134,13 +134,29 @@ class PaymentRouteTest {
     @Test
     fun aCodeAlreadyWaitingSaysSoWhenLater() {
         val id = session.open((VietQrParser.parse(VietQrTestCodes.payload()) as QrParseResult.Valid).payment)
-        runBlocking { pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 10_000, "2026-12-25", 600, null, "x")) }
+        runBlocking { pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 80_000, "2026-12-25", 600, null, "x")) }
         show(id)
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("MB ▾") > 0 }
         compose.onNodeWithText("MB ▾").performClick()
         compose.onNodeWithText("Để sau, giữ khoản chờ").performClick()
         compose.waitUntil(5_000) { pendingOpens.isNotEmpty() }
         assertEquals(listOf("Mã này đã có trong khoản chờ."), messages)
+    }
+
+    @Test
+    fun aCodeWaitingWithAnotherAmountAsksFirstAndKeepingTheOldOneThenFinishes() {
+        val id = session.open((VietQrParser.parse(VietQrTestCodes.payload()) as QrParseResult.Valid).payment)
+        runBlocking { pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 10_000, "2026-12-25", 600, null, "x")) }
+        show(id)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("MB ▾") > 0 }
+        compose.onNodeWithText("MB ▾").performClick()
+        compose.onNodeWithText("Để sau, giữ khoản chờ").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Khoản chờ đã thay đổi") > 0 }
+        // Chưa rời màn khi người dùng chưa chọn.
+        assertTrue(pendingOpens.isEmpty())
+        compose.onNodeWithText("Giữ khoản cũ").performClick()
+        compose.waitUntil(5_000) { pendingOpens.isNotEmpty() }
+        assertEquals(10_000L, runBlocking { (pending.pending.first() as AppResult.Success).value.single().amountVnd })
     }
 
     @Test

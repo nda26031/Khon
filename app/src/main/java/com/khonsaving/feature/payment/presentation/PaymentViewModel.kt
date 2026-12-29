@@ -11,10 +11,12 @@ import com.khonsaving.domain.bank.repository.LaunchResult
 import com.khonsaving.domain.bank.repository.PaymentAppLauncher
 import com.khonsaving.domain.bank.repository.PaymentAppRepository
 import com.khonsaving.domain.bank.repository.PaymentClipboard
+import com.khonsaving.domain.bank.repository.HandoffVia
 import com.khonsaving.domain.bank.repository.PaymentHandoff
 import com.khonsaving.domain.bank.repository.PaymentHandoffTracker
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.domain.ledger.model.NewPending
+import com.khonsaving.domain.ledger.model.PendingEdit
 import com.khonsaving.domain.ledger.model.PendingSource
 import com.khonsaving.domain.ledger.model.appendAmount
 import com.khonsaving.domain.ledger.model.ledgerCalendar
@@ -24,6 +26,7 @@ import com.khonsaving.domain.ledger.repository.AddCategoryResult
 import com.khonsaving.domain.ledger.repository.ManualEntryRepository
 import com.khonsaving.domain.ledger.repository.PendingRepository
 import com.khonsaving.domain.ledger.repository.PendingSaveResult
+import com.khonsaving.domain.ledger.repository.PendingUpdateResult
 import com.khonsaving.domain.qr.model.VietQrPayment
 import com.khonsaving.domain.qr.repository.QrPaymentSession
 import com.khonsaving.feature.entry.presentation.EntryDetails
@@ -91,7 +94,10 @@ internal class PaymentViewModel @Inject constructor(
             PaymentIntent.ChooseOtherApp -> save(PaymentNext.CopyAndOpen)
             PaymentIntent.Later -> save(PaymentNext.Later)
             is PaymentIntent.CopyItem -> copyItem(intent.field)
-            PaymentIntent.OpenBankApp -> openBankApp()
+            PaymentIntent.OpenBankApp -> openBankApp(viaLink = true)
+            PaymentIntent.OpenBankAppDirect -> openBankApp(viaLink = false)
+            PaymentIntent.KeepSavedAmount -> resolveConflict(update = false)
+            PaymentIntent.UpdateSavedAmount -> resolveConflict(update = true)
             PaymentIntent.ChangeApp -> changeApp()
             PaymentIntent.FinishHandoff -> finishHandoff()
         }
@@ -238,16 +244,22 @@ internal class PaymentViewModel @Inject constructor(
                 date = current.date,
                 minuteOfDay = current.minuteOfDay,
                 categoryId = current.categoryId,
-                // Tiêu đề ưu tiên ghi chú cá nhân, rồi tới nội dung chuyển khoản, rồi tên người nhận tự khai.
-                title = current.note.trim().ifEmpty { current.transferContent.trim() }.ifEmpty { paid.declaredName.orEmpty() },
+                title = titleOf(current, paid),
             )
             pending.save(item).fold(
                 onSuccess = { result ->
                     when (result) {
                         is PendingSaveResult.Created -> done(next, current, result.item.amountVnd, alreadyWaiting = false)
-                        // Khoản đã có từ trước: bàn giao đúng số tiền đang được lưu, không phải số vừa sửa.
-                        is PendingSaveResult.AlreadyPending ->
-                            done(next, current, result.item.amountVnd, alreadyWaiting = true)
+                        // Khoản đã có từ trước: số tiền đang lưu mới là số bàn giao. Nếu người dùng vừa nhập số khác
+                        // thì hỏi họ, không âm thầm bỏ số vừa nhập.
+                        is PendingSaveResult.AlreadyPending -> {
+                            val saved = result.item.amountVnd
+                            if (current.amountVnd > 0 && saved != current.amountVnd) {
+                                setState { copy(saving = false, amountConflict = AmountConflict(saved, current.amountVnd, next)) }
+                            } else {
+                                done(next, current, saved, alreadyWaiting = true)
+                            }
+                        }
                         PendingSaveResult.AlreadyHandled -> {
                             emit(PaymentEffect.AlreadyHandled)
                             session.close(id)
@@ -261,6 +273,47 @@ internal class PaymentViewModel @Inject constructor(
     }
 
     /** Khoản chờ đã nằm trong danh sách; "Để sau" xong việc, còn lại chuyển sang bước bàn giao cho app ngân hàng. */
+    /** Tiêu đề ưu tiên ghi chú cá nhân, rồi tới nội dung chuyển khoản, rồi tên người nhận tự khai. */
+    private fun titleOf(current: PaymentState, paid: VietQrPayment): String =
+        current.note.trim().ifEmpty { current.transferContent.trim() }.ifEmpty { paid.declaredName.orEmpty() }
+
+    /** Người dùng chọn giữ khoản cũ hay cập nhật khoản chờ theo số vừa nhập; chỉ sau đó mới bàn giao tiếp. */
+    private fun resolveConflict(update: Boolean) {
+        val conflict = state.value.amountConflict ?: return
+        val current = state.value
+        val paid = payment ?: return
+        setState { copy(amountConflict = null, saving = true) }
+        if (!update) {
+            done(conflict.next, current, conflict.savedVnd, alreadyWaiting = true)
+            return
+        }
+        viewModelScope.launch {
+            val edit = PendingEdit(
+                kind = EntryKind.EXPENSE,
+                amountVnd = conflict.enteredVnd,
+                date = current.date,
+                minuteOfDay = current.minuteOfDay,
+                categoryId = current.categoryId,
+                title = titleOf(current, paid),
+            )
+            pending.update(id, edit).fold(
+                onSuccess = { result ->
+                    when (result) {
+                        PendingUpdateResult.Updated -> done(conflict.next, current, conflict.enteredVnd, alreadyWaiting = true)
+                        PendingUpdateResult.AlreadyHandled -> {
+                            emit(PaymentEffect.AlreadyHandled)
+                            session.close(id)
+                            setState { copy(saving = false) }
+                        }
+                        // Dữ liệu mới chưa hợp lệ (ví dụ danh mục đã ẩn): không lưu gì, khoản cũ vẫn nguyên.
+                        is PendingUpdateResult.Invalid -> setState { copy(saving = false, error = EntryError.Fields) }
+                    }
+                },
+                onFailure = { error -> setState { copy(saving = false, error = EntryError.Storage, failure = error) } },
+            )
+        }
+    }
+
     private fun done(next: PaymentNext, current: PaymentState, savedAmount: Long?, alreadyWaiting: Boolean) {
         if (next == PaymentNext.Later) {
             emit(PaymentEffect.Saved(alreadyWaiting))
@@ -313,13 +366,13 @@ internal class PaymentViewModel @Inject constructor(
         }
     }
 
-    private fun openBankApp() {
+    private fun openBankApp(viaLink: Boolean) {
         val handoff = state.value.handoff ?: return
         val app = handoff.app ?: return
         if (handoff.opening) return
         setState { copy(handoff = this.handoff?.copy(opening = true, problem = null)) }
         viewModelScope.launch {
-            val link = handoff.autofillLink
+            val link = if (viaLink) handoff.autofillLink else null
             // Mức A: kiểm tra app có trên máy trước, vì trang của VietQR chỉ báo "không mở được" sau vài giây.
             val installed = if (link == null) {
                 true
@@ -334,10 +387,14 @@ internal class PaymentViewModel @Inject constructor(
             opening.fold(
                 onSuccess = { result ->
                     when (result) {
-                        is LaunchResult.Opened -> {
-                            // Chỉ báo cho F10 biết người dùng đã rời Khôn; chưa phải bằng chứng tiền đã chuyển.
-                            handoffTracker.begin(PaymentHandoff(id, app.id, System.currentTimeMillis()))
+                        // Mở thẳng app: chỉ báo cho F10 biết người dùng đã rời Khôn; chưa phải bằng chứng tiền đã chuyển.
+                        is LaunchResult.Opened, LaunchResult.LinkDispatched -> if (link == null) {
+                            handoffTracker.begin(PaymentHandoff(id, app.id, System.currentTimeMillis(), HandoffVia.App))
                             setState { copy(handoff = this.handoff?.copy(opening = false, opened = true)) }
+                        } else {
+                            // Mới giao liên kết cho trình duyệt: chưa biết app ngân hàng đã mở hay chưa, nên chưa coi là "đã mở".
+                            handoffTracker.begin(PaymentHandoff(id, app.id, System.currentTimeMillis(), HandoffVia.Link))
+                            setState { copy(handoff = this.handoff?.copy(opening = false, linkSent = true)) }
                         }
                         LaunchResult.NotInstalled -> {
                             setState {

@@ -8,6 +8,12 @@ internal sealed interface LaunchResult {
     /** Đã yêu cầu hệ thống mở app qua gói [packageName]. */
     data class Opened(val packageName: String) : LaunchResult
 
+    /**
+     * Đã giao liên kết web cho trình duyệt. Chưa phải bằng chứng trình duyệt tới được VietQR hay app ngân hàng đã mở:
+     * mất mạng, VietQR không chuyển hướng hay ngân hàng không nhận dữ liệu đều vẫn trả kết quả này.
+     */
+    data object LinkDispatched : LaunchResult
+
     /** Máy không có gói nào của app (hoặc không nhìn thấy được). */
     data object NotInstalled : LaunchResult
 

@@ -11,7 +11,9 @@ import com.khonsaving.data.ledger.repository.ManualEntryRepositoryImpl
 import com.khonsaving.data.ledger.repository.PendingRepositoryImpl
 import com.khonsaving.data.bank.InMemoryPaymentHandoffTracker
 import com.khonsaving.data.qr.InMemoryQrPaymentSession
+import com.khonsaving.domain.bank.repository.HandoffVia
 import com.khonsaving.domain.bank.repository.LaunchResult
+import com.khonsaving.feature.payment.presentation.AmountConflict
 import com.khonsaving.feature.payment.presentation.HandoffField
 import com.khonsaving.feature.payment.presentation.HandoffProblem
 import com.khonsaving.feature.payment.presentation.HandoffState
@@ -268,12 +270,14 @@ class PaymentViewModelTest {
         model.ready()
         model.onIntent(PaymentIntent.Transfer)
         model.handedOff()
-        model.onIntent(PaymentIntent.OpenBankApp)
+        model.onIntent(PaymentIntent.OpenBankAppDirect)
         val handoff = withTimeout(5_000) { model.state.first { it.handoff?.opened == true } }.handoff!!
         assertFalse(handoff.opening)
-        // MB là app điền sẵn: mở qua liên kết của VietQR, không qua intent mở app.
-        assertTrue(launcher.opened.isEmpty())
-        assertEquals(1, launcher.openedLinks.size)
+        assertFalse(handoff.linkSent)
+        // Mở thẳng app (không qua VietQR) thì không có liên kết nào rời máy.
+        assertEquals(listOf("MB"), launcher.opened)
+        assertTrue(launcher.openedLinks.isEmpty())
+        assertEquals(HandoffVia.App, tracker.current.value!!.via)
 
         val tracked = tracker.current.value!!
         assertEquals(id, tracked.pendingId)
@@ -294,9 +298,13 @@ class PaymentViewModelTest {
         assertEquals(expected, handoff.autofillLink)
 
         model.onIntent(PaymentIntent.OpenBankApp)
-        withTimeout(5_000) { model.state.first { it.handoff?.opened == true } }
+        val sent = withTimeout(5_000) { model.state.first { it.handoff?.linkSent == true } }.handoff!!
+        // Mới giao liên kết cho trình duyệt: chưa được coi là app ngân hàng đã mở.
+        assertFalse(sent.opened)
+        assertTrue(launcher.opened.isEmpty())
         assertEquals(listOf(expected), launcher.openedLinks)
         assertEquals("MB", tracker.current.value!!.appId)
+        assertEquals(HandoffVia.Link, tracker.current.value!!.via)
         // Liên kết có số tài khoản nên không được lọt vào dữ liệu bàn giao cho F10.
         assertFalse(tracker.current.value.toString().contains("0123456789"))
         assertEquals(1, waiting().size)
@@ -575,18 +583,62 @@ class PaymentViewModelTest {
     }
 
     @Test
-    fun aKnownPendingIsKeptAsSavedAndReportedAsAlreadyWaiting() = runBlocking {
+    fun aKnownPendingWithAnotherAmountAsksWhichAmountToUseAndKeepingTheOldOneHandsOverTheSavedAmount() = runBlocking {
         val (model, id) = model()
         model.ready()
         pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 70_000, "2026-12-25", 600, "expense-food", "Bản đầu"))
         model.onIntent(PaymentIntent.Transfer)
+        val asked = withTimeout(5_000) { model.state.first { it.amountConflict != null } }
+        assertEquals(AmountConflict(70_000L, 80_000L, PaymentNext.OpenApp("MB")), asked.amountConflict)
+        // Chưa đi tiếp: chưa có bảng bàn giao, chưa đổi gì trong sổ chờ.
+        assertNull(asked.handoff)
+        assertFalse(asked.saving)
+        assertEquals(70_000L, waiting().single().amountVnd)
+
+        model.onIntent(PaymentIntent.KeepSavedAmount)
         val handoff = model.handedOff()
         assertTrue(handoff.alreadyWaiting)
-        // Bàn giao đúng số tiền đang được lưu (70.000), không phải số đang hiện trên màn (80.000).
         assertEquals("70000", handoff.items.first { it.field == HandoffField.Amount }.copyText)
+        assertNull(model.state.value.amountConflict)
         val item = waiting().single()
         assertEquals(70_000L, item.amountVnd)
         assertEquals("Bản đầu", item.title)
+    }
+
+    @Test
+    fun updatingTheSavedPendingUsesTheAmountJustTyped() = runBlocking {
+        val (model, id) = model()
+        model.ready()
+        pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 70_000, "2026-12-25", 600, "expense-food", "Bản đầu"))
+        model.onIntent(PaymentIntent.Transfer)
+        withTimeout(5_000) { model.state.first { it.amountConflict != null } }
+
+        model.onIntent(PaymentIntent.UpdateSavedAmount)
+        val handoff = model.handedOff()
+        assertTrue(handoff.alreadyWaiting)
+        assertEquals("80000", handoff.items.first { it.field == HandoffField.Amount }.copyText)
+        // Vẫn đúng một khoản chờ, nay mang số tiền mới và ID cũ.
+        val item = waiting().single()
+        assertEquals(id, item.id)
+        assertEquals(80_000L, item.amountVnd)
+    }
+
+    @Test
+    fun theSameAmountOrNoAmountTypedNeverAsks() = runBlocking {
+        val (model, id) = model()
+        model.ready()
+        pending.save(NewPending(id, PendingSource.QR, EntryKind.EXPENSE, 80_000, "2026-12-25", 600, "expense-food", "x"))
+        model.onIntent(PaymentIntent.Transfer)
+        assertTrue(model.handedOff().alreadyWaiting)
+        assertNull(model.state.value.amountConflict)
+
+        // Chưa nhập số tiền nào thì không có gì để xung đột; "Để sau" chỉ giữ khoản cũ.
+        val (blank, blankId) = model(payment(amount = null, note = "y"))
+        blank.ready()
+        pending.save(NewPending(blankId, PendingSource.QR, EntryKind.EXPENSE, 50_000, "2026-12-25", 600, "expense-food", "y"))
+        blank.onIntent(PaymentIntent.Later)
+        assertEquals(PaymentEffect.Saved(alreadyWaiting = true), blank.next())
+        assertNull(blank.state.value.amountConflict)
     }
 
     @Test

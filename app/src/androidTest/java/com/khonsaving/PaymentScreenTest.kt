@@ -17,11 +17,13 @@ import com.khonsaving.domain.bank.model.PaymentAppCatalog
 import com.khonsaving.domain.ledger.repository.EntryCategory
 import com.khonsaving.domain.ledger.model.EntryKind
 import com.khonsaving.feature.entry.presentation.EntryError
+import com.khonsaving.feature.payment.presentation.AmountConflict
 import com.khonsaving.feature.payment.presentation.HandoffField
 import com.khonsaving.feature.payment.presentation.HandoffItem
 import com.khonsaving.feature.payment.presentation.HandoffProblem
 import com.khonsaving.feature.payment.presentation.HandoffState
 import com.khonsaving.feature.payment.presentation.PaymentIntent
+import com.khonsaving.feature.payment.presentation.PaymentNext
 import com.khonsaving.feature.payment.presentation.PaymentRecipient
 import com.khonsaving.feature.payment.presentation.PaymentScreen
 import com.khonsaving.feature.payment.presentation.PaymentSheet
@@ -245,7 +247,7 @@ class PaymentScreenTest {
     }
 
     @Test
-    fun anOpenFailureAndACopyFailureEachExplainThemselves() {
+    fun anOpenFailureExplainsWhichAppCouldNotBeOpened() {
         show(handoff(HandoffState(app = mb, items = handoffItems, problem = HandoffProblem.OpenFailed)))
         compose.onNodeWithText("Không mở được MB Bank", substring = true).assertIsDisplayed()
     }
@@ -261,6 +263,56 @@ class PaymentScreenTest {
     fun whileOpeningTheOpenButtonIsOff() {
         show(handoff(HandoffState(app = mb, items = handoffItems, opening = true)))
         compose.onNodeWithText("Mở MB Bank").assertIsNotEnabled()
+    }
+
+    private val link = "https://dl.vietqr.io/pay?app=mb&am=95000&ba=10203344556@mb&url=https://www.vietqr.io/deeplink"
+
+    @Test
+    fun anAutofillAppOffersTheVietQrLinkAndALineSayingWhereTheDataGoes() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, autofillLink = link)))
+        compose.onNodeWithText("dl.vietqr.io", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Mở MB Bank và điền sẵn").assertIsDisplayed()
+        // Đường mở thẳng app không gửi gì ra ngoài.
+        compose.onNodeWithText("Chỉ mở app MB Bank").performClick()
+        compose.onNodeWithText("Mở MB Bank và điền sẵn").performClick()
+        assertEquals(listOf(PaymentIntent.OpenBankAppDirect, PaymentIntent.OpenBankApp), intents)
+    }
+
+    @Test
+    fun anAppWithoutAutofillHasNoDirectButton() {
+        show(handoff(HandoffState(app = mb, items = handoffItems)))
+        compose.onNodeWithText("Chỉ mở app MB Bank").assertDoesNotExist()
+    }
+
+    @Test
+    fun afterTheLinkIsSentTheSheetDoesNotClaimTheAppOpenedAndKeepsEveryWayOut() {
+        show(handoff(HandoffState(app = mb, items = handoffItems, autofillLink = link, linkSent = true)))
+        compose.onNodeWithText("Đã mở liên kết VietQR", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("sao chép thông tin và mở ứng dụng trực tiếp", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Khôn chưa biết tiền đã chuyển hay chưa", substring = true).assertDoesNotExist()
+        // Vẫn mở lại liên kết, mở thẳng app, đổi app hoặc xong được.
+        compose.onNodeWithText("Mở MB Bank và điền sẵn").assertIsDisplayed()
+        compose.onNodeWithText("Chỉ mở app MB Bank").assertIsDisplayed()
+        compose.onNodeWithText("Chọn app khác").performClick()
+        compose.onNodeWithText("Xem khoản chờ").performClick()
+        assertEquals(listOf(PaymentIntent.ChangeApp, PaymentIntent.FinishHandoff), intents)
+    }
+
+    @Test
+    fun aChangedPendingAmountAsksWhichOneToUseAndCannotBeDismissedByTappingOutside() {
+        show(base.copy(amountConflict = AmountConflict(70_000L, 80_000L, PaymentNext.Later)))
+        compose.onNodeWithText("Khoản chờ đã thay đổi").assertIsDisplayed()
+        compose.onNodeWithText("Số tiền đã lưu là 70.000đ. Số tiền bạn vừa nhập là 80.000đ.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Bạn muốn dùng số tiền nào?", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Giữ khoản cũ").performClick()
+        compose.onNodeWithText("Cập nhật khoản chờ").performClick()
+        assertEquals(listOf(PaymentIntent.KeepSavedAmount, PaymentIntent.UpdateSavedAmount), intents)
+    }
+
+    @Test
+    fun aPendingWithoutAnAmountIsNamedInTheDialog() {
+        show(base.copy(amountConflict = AmountConflict(null, 80_000L, PaymentNext.Later)))
+        compose.onNodeWithText("Số tiền đã lưu là chưa có.", substring = true).assertIsDisplayed()
     }
 
     @Test

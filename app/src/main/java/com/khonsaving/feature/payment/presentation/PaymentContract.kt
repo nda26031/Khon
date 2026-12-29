@@ -58,6 +58,8 @@ internal data class HandoffState(
     val problem: HandoffProblem? = null,
     /** ID này đã có khoản chờ từ trước nên số liệu ở danh sách chờ là bản đã lưu lần đầu. */
     val alreadyWaiting: Boolean = false,
+    /** Đã giao liên kết VietQR cho trình duyệt; chưa chắc app ngân hàng đã mở nên vẫn cho mở thẳng app hay đổi app. */
+    val linkSent: Boolean = false,
     /**
      * Liên kết `dl.vietqr.io` điền sẵn cho app đã chọn; `null` khi app chỉ mở được (mức B/C). Chứa số tài khoản nên chỉ
      * nằm trong bộ nhớ như [items] và biến mất cùng bảng này.
@@ -86,6 +88,8 @@ internal data class PaymentState(
     /** Mã các app đã có trên máy; `null` khi chưa biết (chưa đọc xong hoặc đọc lỗi), khi đó không báo "chưa cài". */
     val installedIds: Set<String>? = null,
     val handoff: HandoffState? = null,
+    /** Hộp thoại hỏi dùng số tiền đã lưu hay số vừa nhập; khác `null` thì chưa đi tiếp. */
+    val amountConflict: AmountConflict? = null,
     val details: EntryDetails? = null,
     val saving: Boolean = false,
     val error: EntryError? = null,
@@ -96,6 +100,12 @@ internal data class PaymentState(
     val canTransfer: Boolean get() = !loading && !saving && amountVnd > 0 && !amountInvalid
     val selectedApp: PaymentApp? get() = apps.find { it.id == selectedAppId }
 }
+
+/**
+ * Khoản chờ cùng ID đã có sẵn với số tiền khác số người dùng vừa nhập: phải hỏi, không tự chọn thay họ.
+ * [savedVnd] là số tiền đang lưu (`null` nếu khoản chưa có số tiền).
+ */
+internal data class AmountConflict(val savedVnd: Long?, val enteredVnd: Long, val next: PaymentNext)
 
 /** Việc cần làm ngay sau khi đã lưu khoản chờ. */
 internal sealed interface PaymentNext {
@@ -146,6 +156,10 @@ internal sealed interface PaymentIntent {
 
     /** Xong bàn giao: giữ khoản ở Khoản chờ và rời màn. */
     data object FinishHandoff : PaymentIntent
+    data object KeepSavedAmount : PaymentIntent
+    data object UpdateSavedAmount : PaymentIntent
+    /** Mở thẳng app, không đi qua VietQR (không gửi thông tin ra ngoài). */
+    data object OpenBankAppDirect : PaymentIntent
 }
 
 internal sealed interface PaymentEffect {

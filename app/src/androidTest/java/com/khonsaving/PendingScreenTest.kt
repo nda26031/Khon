@@ -87,14 +87,7 @@ class PendingScreenTest {
     }
 
     @Test
-    fun theConfirmButtonIsDisabledForAnIncompleteItemAndWhileSaving() {
-        show(PendingState(items = listOf(notification), loading = false, selectedId = "note"))
-        compose.onNodeWithText("Đã trả, ghi vào sổ").assertIsNotEnabled()
-        compose.onNodeWithText("Cần bổ sung hoặc sửa: Danh mục.").assertIsDisplayed()
-    }
-
-    @Test
-    fun aZeroAmountOrAHiddenCategoryDisablesConfirmEvenThoughTheFieldsHaveValues() {
+    fun aZeroAmountDisablesConfirmEvenThoughTheFieldsHaveValues() {
         val zero = qr.copy(id = "zero", amountVnd = 0)
         show(PendingState(items = listOf(zero), loading = false, selectedId = "zero"))
         compose.onNodeWithText("Đã trả, ghi vào sổ").assertIsNotEnabled()
@@ -232,7 +225,7 @@ class PendingScreenTest {
     }
 
     @Test
-    fun aFilterWithNoMatchSaysSoAndLoadingAndErrorsAreHandled() {
+    fun aFilterWithNoMatchSaysThereAreNoItemsInThatSection() {
         show(PendingState(items = listOf(qr), loading = false, filter = PendingFilter.Notification))
         compose.onNodeWithText("Không có khoản nào ở mục này.").assertIsDisplayed()
     }

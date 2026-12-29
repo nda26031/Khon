@@ -30,7 +30,7 @@ class InMemoryPaymentHandoffTrackerTest {
 
     @Test
     fun theRecordHoldsNoPaymentDataByConstruction() {
-        // Chỉ ba trường: mã khoản chờ, mã app và thời điểm mở. Thêm trường nhạy cảm phải làm test này đỏ.
-        assertEquals(listOf("appId", "openedAtMillis", "pendingId"), PaymentHandoff::class.java.declaredFields.map { it.name }.filterNot { it.startsWith("$") }.sorted())
+        // Chỉ bốn trường: mã khoản chờ, mã app, thời điểm mở và kênh mở (app hay liên kết, không phải dữ liệu thanh toán). Thêm trường nhạy cảm phải làm test này đỏ.
+        assertEquals(listOf("appId", "openedAtMillis", "pendingId", "via"), PaymentHandoff::class.java.declaredFields.map { it.name }.filterNot { it.startsWith("$") }.sorted())
     }
 }

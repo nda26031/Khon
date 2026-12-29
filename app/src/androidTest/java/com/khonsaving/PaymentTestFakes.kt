@@ -24,7 +24,8 @@ internal class FakeLauncher(var installed: Set<String> = setOf("MB", "BIDV")) : 
 
     override suspend fun openLink(url: String): AppResult<LaunchResult> {
         openedLinks += url
-        return openResult
+        // Liên kết thật chỉ báo "đã giao cho trình duyệt"; kết quả lỗi thì giữ nguyên.
+        return (openResult as? AppResult.Success)?.takeIf { it.value is LaunchResult.Opened }?.let { AppResult.Success(LaunchResult.LinkDispatched) } ?: openResult
     }
 }
 

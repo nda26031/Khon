@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.khonsaving.R
 import com.khonsaving.core.ui.component.CategoryIcon
 import com.khonsaving.core.ui.component.KhonBanner
@@ -184,6 +185,34 @@ internal fun PaymentScreen(state: PaymentState, onIntent: (PaymentIntent) -> Uni
         )
     }
     if (state.saving) KhonLoadingDialog(stringResource(R.string.payment_saving))
+    state.amountConflict?.let { AmountConflictDialog(it, onIntent) }
+}
+
+/**
+ * Khoản chờ đã có với số tiền khác số vừa nhập: bắt người dùng chọn, không đóng được bằng chạm ra ngoài
+ * để không ai vô tình đi tiếp với số tiền mình không định dùng.
+ */
+@Composable
+private fun AmountConflictDialog(conflict: AmountConflict, onIntent: (PaymentIntent) -> Unit) {
+    val saved = conflict.savedVnd?.let { "${formatVnd(it)}đ" } ?: stringResource(R.string.payment_conflict_saved_none)
+    Dialog(onDismissRequest = {}) {
+        Surface(color = LocalKhonColors.current.surface, shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KhonText(stringResource(R.string.payment_conflict_title), style = KhonType.TitleM)
+                KhonText(
+                    stringResource(R.string.payment_conflict_body, saved, "${formatVnd(conflict.enteredVnd)}đ"),
+                    tone = KhonTextTone.Secondary,
+                    style = KhonType.BodyM,
+                )
+                KhonButton(stringResource(R.string.payment_conflict_update), { onIntent(PaymentIntent.UpdateSavedAmount) })
+                KhonButton(
+                    stringResource(R.string.payment_conflict_keep),
+                    { onIntent(PaymentIntent.KeepSavedAmount) },
+                    style = KhonButtonStyle.Outline,
+                )
+            }
+        }
+    }
 }
 
 /** Thẻ người nhận. Tên do mã tự khai nên luôn ghi "chưa xác minh"; mã không có tên thì không tự điền. */
@@ -327,6 +356,7 @@ private fun HandoffSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit)
             KhonText(
                 when {
                     handoff.opened -> stringResource(R.string.payment_handoff_opened, appName)
+                    handoff.linkSent -> stringResource(R.string.payment_handoff_link_sent)
                     handoff.app == null -> stringResource(R.string.payment_handoff_hint_other)
                     handoff.autofillLink != null -> stringResource(R.string.payment_handoff_hint_autofill, appName)
                     else -> stringResource(R.string.payment_handoff_hint)
@@ -366,24 +396,41 @@ private fun HandoffSheet(state: PaymentState, onIntent: (PaymentIntent) -> Unit)
                     }
                 }
             }
-            when {
-                handoff.app != null && !handoff.opened -> KhonButton(
+            val canOpen = handoff.app != null && !handoff.opened
+            val sideButton = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large)
+            if (canOpen) {
+                KhonButton(
                     label = stringResource(
                         if (handoff.autofillLink != null) R.string.payment_handoff_open_autofill else R.string.payment_handoff_open,
                         appName,
                     ),
                     onClick = { onIntent(PaymentIntent.OpenBankApp) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large),
+                    modifier = sideButton,
                     enabled = !handoff.opening,
                 )
-                else -> KhonButton(
-                    label = stringResource(if (handoff.opened) R.string.payment_handoff_finish else R.string.payment_handoff_finish_other),
+            }
+            // Đường mở thẳng app, không qua VietQR: cho người dùng không muốn gửi thông tin ra ngoài, hoặc khi liên kết thất bại.
+            if (canOpen && handoff.autofillLink != null) {
+                KhonButton(
+                    label = stringResource(R.string.payment_handoff_open_direct, appName),
+                    onClick = { onIntent(PaymentIntent.OpenBankAppDirect) },
+                    modifier = sideButton,
+                    style = KhonButtonStyle.Outline,
+                    enabled = !handoff.opening,
+                )
+            }
+            if (!canOpen || handoff.linkSent) {
+                KhonButton(
+                    label = stringResource(
+                        if (handoff.opened || handoff.linkSent) R.string.payment_handoff_finish else R.string.payment_handoff_finish_other,
+                    ),
                     onClick = { onIntent(PaymentIntent.FinishHandoff) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = KhonSpacing.Large),
+                    modifier = sideButton,
+                    style = if (canOpen) KhonButtonStyle.Outline else KhonButtonStyle.Primary,
                 )
             }
             // App không mở được thì cho đổi app; khoản chờ vẫn nằm yên.
-            if (handoff.problem == HandoffProblem.NotInstalled || handoff.problem == HandoffProblem.OpenFailed) {
+            if (handoff.linkSent || handoff.problem == HandoffProblem.NotInstalled || handoff.problem == HandoffProblem.OpenFailed) {
                 KhonButton(
                     label = stringResource(R.string.payment_handoff_change_app),
                     onClick = { onIntent(PaymentIntent.ChangeApp) },
